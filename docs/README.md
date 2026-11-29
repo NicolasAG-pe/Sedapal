@@ -15,7 +15,7 @@ Guías de la candidata local 1.3.0. Las evidencias anteriores conservan su fecha
 | Pruebas y evidencia | [Pruebas](TESTING.md) |
 | Especificaciones y proceso | [SDD + RPI](SDD-RPI.md), [specs](../specs/README.md) |
 | CI y evidencia remota | [CI](CI.md), [auditoría previa](../specs/004-integracion-continua/prepublication.md) |
-| Destinos y publicación restringida | [Despliegue](DEPLOYMENT.md), [firma Android](ANDROID-RELEASE.md) |
+| Destinos y publicación restringida | [Despliegue](DEPLOYMENT.md), [firma Android](ANDROID-RELEASE.md), [publicación en GitHub](PUBLICACION.md) |
 | Mantenimiento | [Guía](MAINTENANCE.md), revisar sus prerrequisitos antes de operaciones manuales |
 
 ## Referencias especializadas e históricas

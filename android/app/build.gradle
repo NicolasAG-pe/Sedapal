@@ -53,6 +53,13 @@ android {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
+        lab {
+            applicationIdSuffix '.lab'
+            signingConfig signingConfigs.debug
+            debuggable false
+            matchingFallbacks = ['debug']
+            buildConfigField 'boolean', 'HM_PUSH_CONFIGURED', 'false'
+        }
     }
 }
 
@@ -86,7 +93,34 @@ def validateReleaseSigning = tasks.register('validateReleaseSigning') {
         }
     }
 }
+// Rechaza los recursos sincronizados para otro destino, incluso con Gradle directo.
+def validateClientAssets = { String variant, String origin, String scheme ->
+    tasks.register("validate${variant}ClientAssets") {
+        doLast {
+            File config = file('src/main/assets/capacitor.config.json')
+            File api = file('src/main/assets/public/hm-api-config.js')
+            if (!config.isFile() || !api.isFile()) {
+                throw new GradleException('Sincroniza los recursos Android de la variante antes de compilar.')
+            }
+            def capacitor = new groovy.json.JsonSlurper().parse(config)
+            if (capacitor.server?.androidScheme != scheme || capacitor.server?.url != null ||
+                capacitor.server?.allowNavigation || capacitor.android?.allowMixedContent == true ||
+                capacitor.android?.webContentsDebuggingEnabled == true ||
+                !api.readLines('UTF-8').contains("window.HM_API_BASE = \"${origin}\";".toString())) {
+                throw new GradleException('Los recursos Android no corresponden al destino de la variante.')
+            }
+        }
+    }
+}
+def releaseAssets = validateClientAssets('Release', 'https://hidro-mejora-api.onrender.com', 'https')
+def labAssets = validateClientAssets('Lab', 'http://127.0.0.1:8280', 'http')
 tasks.configureEach { task ->
+    if (task.name == 'preReleaseBuild') {
+        task.dependsOn(releaseAssets)
+    }
+    if (task.name == 'preLabBuild') {
+        task.dependsOn(labAssets)
+    }
     if (task.name == 'preReleaseBuild' || task.name == 'validateSigningRelease') {
         task.dependsOn(validateReleaseSigning)
     }

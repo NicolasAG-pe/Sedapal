@@ -2396,7 +2396,7 @@
     },
     {
       "path": "scripts/test/android-upgrade.test.cjs",
-      "sha256": "d41a51bed863bef94dbe12700745f16ec3dd3f3e47adbf95940a045ddcbe247e",
+      "sha256": "bdf4f2e67e2920d89b96dc0ee04a481ba2cf57f98723d2e643778462204c97ea",
       "type": "contrato",
       "group": "contract",
       "nodeTest": true,

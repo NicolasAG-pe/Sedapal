@@ -1,5 +1,11 @@
 # Historial de versiones
 
+## 1.3.0 · Cierre de Android
+
+- Respaldo y transferencia de datos de la aplicación desactivados. La sesión conserva el almacenamiento cifrado con Android Keystore.
+- Release HTTPS con validación de recursos durante Gradle. Variante Lab con paquete independiente y HTTP restringido al túnel local de la exposición.
+- Guía revisada para Ubuntu Server, conexión de Android y publicación posterior en GitHub.
+
 ## 1.3.0 · Candidata local
 
 - Android usa versionCode 11. Cliente web, panel y paquetes npm declaran 1.3.0.

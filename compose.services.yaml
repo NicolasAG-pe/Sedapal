@@ -17,7 +17,7 @@ x-ready: &ready
   retries: 15
 x-core: &core
   NODE_ENV: test
-  CORS_ALLOWED_ORIGINS: ${LAB_CORS_ORIGINS:-http://127.0.0.1:8280,http://127.0.0.1:8281,http://127.0.0.1:8380,http://127.0.0.1:8381,https://localhost}
+  CORS_ALLOWED_ORIGINS: ${LAB_CORS_ORIGINS:-http://127.0.0.1:8280,http://127.0.0.1:8281,http://127.0.0.1:8380,http://127.0.0.1:8381,https://localhost,http://localhost}
 x-mail: &mail
   EMAIL_PROVIDER: resend
   RESEND_FROM: correo@example.invalid
