@@ -63,7 +63,7 @@ Transfiere `Hidro-Mejora-1.3.0-fuente.zip` y su archivo de verificación al dire
 cd "$HOME"
 sha256sum -c Hidro-Mejora-1.3.0-fuente.zip.sha256
 mkdir -p "$HOME/hidro"
-unzip -n Hidro-Mejora-1.3.0-fuente.zip -d "$HOME/hidro"
+(umask 022 && unzip -n Hidro-Mejora-1.3.0-fuente.zip -d "$HOME/hidro")
 cd "$HOME/hidro/Hidro-Mejora-1.3.0"
 test -f compose.services.yaml
 ```
@@ -71,12 +71,12 @@ test -f compose.services.yaml
 Una vez publicada una referencia oficial, también se puede obtener por Git. Durante el ensayo previo usa el ZIP entregado.
 
 ```bash
-git clone --branch v1.3.0 https://github.com/NicolasAG-pe/Sedapal.git Hidro-Mejora-1.3.0
+(umask 022 && git clone --branch v1.3.0 https://github.com/NicolasAG-pe/Sedapal.git Hidro-Mejora-1.3.0)
 cd Hidro-Mejora-1.3.0
 git rev-parse HEAD
 ```
 
-Desde la raíz extraída o clonada, genera las claves una vez. Conserva `.env.services` con permisos 0600 y usa `.env.services.example` para consultar los nombres. Si personalizas `LAB_CORS_ORIGINS`, incluye `http://localhost` para el WebView de Lab y los orígenes exactos del panel y del cliente. Mantén las credenciales y pares fuera del ZIP y del historial.
+El código extraído debe ser legible por los contenedores que montan los scripts SQL. Usa `umask 022` solo al obtener el código fuente. Desde la raíz extraída o clonada, genera las claves con `umask 077` y no cambies los permisos del archivo privado. Conserva `.env.services` con permisos 0600 y usa `.env.services.example` para consultar los nombres. Si personalizas `LAB_CORS_ORIGINS`, incluye `http://localhost` para el WebView de Lab y los orígenes exactos del panel y del cliente. Mantén las credenciales y pares fuera del ZIP y del historial.
 
 ```bash
 umask 077
@@ -174,7 +174,7 @@ La APK **release** usa la API HTTPS oficial. La compilación y su verificación 
 
 ## 6. Diagnóstico
 
-Si un contenedor queda `unhealthy`, revisa los servicios antes de reiniciar. Puerto 8280 ocupado en la estación suele indicar otro túnel o Compose. Usa una estación o puerto de origen disponible y conserva el destino 8280 que espera Lab.
+Si un contenedor queda `unhealthy`, revisa los servicios antes de reiniciar. Si PostgreSQL muestra `Permission denied` al leer `01-init.sql`, comprueba los permisos de la copia fuente. Una inicialización interrumpida en una instalación vacía requiere volver a ensayar en un proyecto nuevo para que PostgreSQL ejecute los scripts desde el principio. Puerto 8280 ocupado en la estación suele indicar otro túnel o Compose. Usa una estación o puerto de origen disponible y conserva el destino 8280 que espera Lab.
 
 ```bash
 docker compose --env-file .env.services -f compose.services.yaml ps -a
