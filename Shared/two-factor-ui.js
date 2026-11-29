@@ -40,7 +40,9 @@
       if(!res.ok)throw new Error(data.mensaje || 'No se pudo verificar el código.');
       return data;
     }
-    async function run(errorId,task){
+    // Los manejadores de eventos no esperan la tarea: run() la ejecuta y atiende cualquier rechazo.
+    function run(errorId,task){execute(errorId,task).catch(error=>console.error('Verificación en dos pasos',error));}
+    async function execute(errorId,task){
       if(busy)return;busy=true;const epoch=generation;el(errorId).textContent='';
       const region=el(errorId==='login-error'?'login':'controls');region.setAttribute('aria-busy','true');
       for(const b of document.querySelectorAll('#two-factor-login button,#two-factor-controls button'))b.disabled=true;

@@ -8,6 +8,15 @@
 - Los diagramas editables se conservan en `docs/diagramas/`. Se retiró del seguimiento el material exclusivamente académico.
 - SonarQube conserva el proyecto `hidro-mejora-120` y sus reglas de análisis.
 
+## 1.3.0 · Calidad para SonarQube
+
+- Las API de Auth y Gateway envían una CSP estricta para respuestas JSON. Las promesas de introspección, cierre y formularios atienden sus rechazos, y Node ya no puede terminar por un rechazo sin manejar.
+- Las expresiones con retroceso del catálogo de HidroBot, el correo del padrón, la detección de texto interno de Groq y los códigos de incidencia ahora son lineales. Las dos copias del catálogo siguen siendo idénticas.
+- Las imágenes web y del panel ejecutan nginx sin privilegios en el puerto 80. Los Compose de laboratorio toman la contraseña de PostgreSQL de `LAB_DB_PASSWORD`. Las herramientas `demo.cjs` y `revisar-oceano.cjs` invocan Docker desde una ruta fija y la revisión genera su propia credencial. La semilla usa `secrets.randbelow`.
+- Las rutas de fotografías y cortes de `operations`, la restauración de sesión, la 2FA, el emisor de sesión y la ubicación del suministro se comparten entre el monolito y los servicios, sin cambiar sus contratos.
+- Se añadieron pruebas de integración de las rutas operativas, de reportes y notificaciones, y del runtime de dominio con introspección firmada. Los servicios arrancados en otro PID heredan la medición de cobertura. La E2E del panel puede capturar la cobertura del navegador, que se convierte a LCOV solo para el código idéntico al repositorio.
+- `scripts/hidrobot-groq/` y `scripts/revisar-oceano.cjs` se declaran como código de prueba en SonarQube.
+
 ## Estabilización para Software I
 
 - Compose construye las imágenes desde el ZIP y conserva PostgreSQL en un volumen. Incluye los seis servicios y tres workers de demostración.

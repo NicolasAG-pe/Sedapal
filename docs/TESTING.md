@@ -33,6 +33,16 @@ Baseline medida con suite segura:47,72% líneas,82,66% ramas,62,92% funciones, *
 
 El runner limpia entorno y limita conexiones Node a loopback; no es sandbox de código malicioso ni protección para scripts históricos. No ejecutar por defecto correo live, workers reales, push, restauraciones, pruebas nativas o comandos manuales. Los reportes deben revisarse antes de compartir; no publicar fixtures privados ni volcados de entorno.
 
+## Cobertura para SonarQube
+
+La cobertura válida combina tres fuentes sobre el mismo commit y un PostgreSQL 18 efímero en tmpfs, con `hm_email_test` y `hm_fixture`:
+
+1. `npm run test:coverage` y `HIDRO_TEST_ISOLATED_DB=1 HIDRO_EMAIL_TEST_DB_PORT=<puerto> node scripts/test-runner.cjs integration --coverage`.
+2. `scripts/test/admin-e2e.cjs` con `NODE_V8_COVERAGE=<dir>` para el backend y `HIDRO_BROWSER_COVERAGE_DIR=<dir>` para Chromium.
+3. `npx c8 report --temp-directory <v8 combinados> --reporter=lcovonly` y `node scripts/test/browser-coverage.cjs <dir-navegador> <browser.lcov>`.
+
+El análisis recibe los dos LCOV en `sonar.javascript.lcov.reportPaths`. La conversión del navegador descarta HTML en línea, vendor y configuración generada, y solo acepta scripts idénticos byte a byte al repositorio. `scripts/hidrobot-groq/` y `scripts/revisar-oceano.cjs` son arneses de prueba (`sonar.tests`). El Python productivo (`k8s/servicios/render.py`, `scripts/semilla.py`) no tiene informe de cobertura, porque el entorno no incluye `coverage.py`.
+
 ## CI
 
 [Workflow](../.github/workflows/ci.yml): safe→integration en Node22, PostgreSQL18 efímero, sin secrets ni deploy. Ejecución remota del commit integrado en el PR #30 aprobada en ambos jobs; [SHA y enlace](CI.md). [Controles antes de publicar](../specs/004-integracion-continua/prepublication.md). No se exige repetir128/62 pruebas por un cambio exclusivamente documental.

@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { fork } = require('node:child_process');
+const { coverageEnv } = require('./child-coverage.cjs');
 const path = require('node:path');
 const net = require('node:net');
 const { createSender } = require('../notification-transport');
@@ -23,7 +24,7 @@ exports.start = async ({ t, env, db, authBase }) => {
     let child, exited, logs = '';
     async function launch() {
         child = fork(path.resolve(__dirname, '../services/notifications/server.cjs'), [], { silent: true, env: {
-            PATH: process.env.PATH, NODE_ENV: 'test', PORT: String(port), EMAIL_PROVIDER: 'resend',
+            ...coverageEnv(), PATH: process.env.PATH, NODE_ENV: 'test', PORT: String(port), EMAIL_PROVIDER: 'resend',
             NOTIFICATIONS_INTERNAL_SECRET: secret, NOTIFICATIONS_DELIVERY_MODE: 'stub'
         } });
         child.stdout.on('data', b => { logs += b; }); child.stderr.on('data', b => { logs += b; });

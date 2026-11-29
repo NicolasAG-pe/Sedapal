@@ -13,18 +13,28 @@ const output = path.join(root, 'artifacts/oceano/revision');
 const container = 'hm-oceano-pg-local';
 const database = 'hm_oceano_revision';
 const host = '127.0.0.1';
-const db = {host, port:45931, user:'hm_fixture', password:'fixture-only-not-production'};
+// La credencial se genera al crear el contenedor y se recupera de él en las siguientes revisiones.
+const db = {host, port:45931, user:'hm_fixture', password:process.env.HIDRO_OCEANO_DB_PASSWORD || ''};
 const api = 'http://127.0.0.1:45689';
-const docker = (...args) => execFileSync('docker',['--host','unix:///var/run/docker.sock',...args],{encoding:'utf8'}).trim();
+// Binario de Docker en una ruta fija del sistema: no depende del PATH heredado.
+function dockerBinary() {
+  const found = ['/usr/bin/docker', '/usr/local/bin/docker'].find(file => fs.existsSync(file));
+  if (!found) throw Error('No se encontró Docker en /usr/bin ni /usr/local/bin.');
+  return found;
+}
+const docker = (...args) => execFileSync(dockerBinary(),['--host','unix:///var/run/docker.sock',...args],{encoding:'utf8'}).trim();
 
 async function prepareDatabase() {
   const names = docker('ps','-a','--filter','name=^/'+container+'$','--format','{{.Names}}');
   if (!names) {
+    db.password ||= crypto.randomBytes(24).toString('base64url');
     docker('run','-d','--pull','never','--name',container,'--label','proyecto=oceano-claro',
       '--tmpfs','/var/lib/postgresql:rw,size=512m','-p',host+':45931:5432','-e','POSTGRES_DB=hm_email_test',
       '-e','POSTGRES_USER='+db.user,'-e','POSTGRES_PASSWORD='+db.password,'postgres:18');
   }
   const [info] = JSON.parse(docker('inspect',container));
+  db.password = info.Config.Env.find(item => item.startsWith('POSTGRES_PASSWORD='))?.slice('POSTGRES_PASSWORD='.length) || '';
+  if (!db.password) throw Error('El contenedor de revisión no declara su credencial.');
   const port = info.HostConfig.PortBindings['5432/tcp']?.[0];
   if (info.Config.Labels.proyecto !== 'oceano-claro' || port?.HostIp !== host || port.HostPort !== '45931')
     throw Error('El contenedor existente no corresponde al entorno de revisión.');

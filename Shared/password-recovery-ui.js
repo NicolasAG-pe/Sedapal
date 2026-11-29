@@ -103,7 +103,11 @@
         clearTimeout(deadline);
       }
     }
-    async function run(task) {
+    // Los manejadores de eventos no esperan la tarea: run() la ejecuta y atiende cualquier rechazo.
+    function run(task) {
+      execute(task).catch((error) => console.error("Recuperación de cuenta", error));
+    }
+    async function execute(task) {
       if (busy) return;
       busy = true;
       const epoch = generation;

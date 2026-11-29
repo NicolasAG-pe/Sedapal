@@ -4,7 +4,7 @@ const crypto = require('node:crypto');
 const isDni = value => typeof value === 'string' && /^[0-9]{8}$/.test(value);
 const isSupply = value => typeof value === 'string' && /^[0-9]{9}$/.test(value);
 const normalizeEmail = value => typeof value === 'string' ? value.trim().toLowerCase() : '';
-const isEmail = value => value.length <= 120 && /^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(value);
+const isEmail = value => value.length <= 120 && /^[^\s<>@]+@[^\s<>@.]+(?:\.[^\s<>@.]+)+$/.test(value);
 
 function createSupplyOwnership(env = process.env) {
     const encoded = env.SUPPLY_OWNERSHIP_KEY || '';

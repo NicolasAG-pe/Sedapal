@@ -24,11 +24,20 @@ def quote(value):
     return "'" + str(value).replace("'", "''") + "'"
 
 
+def muestra_segura(inicio, fin, cantidad):
+    """Valores distintos en [inicio, fin) generados con secrets (CSPRNG del sistema)."""
+    valores = []
+    while len(valores) < cantidad:
+        valor = inicio + secrets.randbelow(fin - inicio)
+        if valor not in valores:
+            valores.append(valor)
+    return valores
+
+
 def load_pairs(source):
     if not source:
-        random = secrets.SystemRandom()
-        supplies = random.sample(range(100_000_000, 980_000_000), 10)
-        dnis = random.sample(range(10_000_000, 100_000_000), 10)
+        supplies = muestra_segura(100_000_000, 980_000_000, 10)
+        dnis = muestra_segura(10_000_000, 100_000_000, 10)
         return [(str(supply), str(dni)) for supply, dni in zip(supplies, dnis)]
     if source.stat().st_mode & 0o077:
         raise ValueError("Protege el archivo de pares con permisos 0600.")

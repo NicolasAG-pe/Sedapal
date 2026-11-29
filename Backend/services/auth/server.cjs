@@ -9,7 +9,7 @@
 const crypto = require('node:crypto');
 const express = require('express');
 const cors = require('cors');
-const helmet = require('helmet');
+const { apiSecurityHeaders } = require('../http-security.cjs');
 const rateLimit = require('express-rate-limit');
 const jwt = require('jsonwebtoken');
 const http = require('node:http');
@@ -26,6 +26,7 @@ const { createPasswordRecovery, registerPasswordRecovery, transaction: passwordT
 const { obtenerClaveOutbox } = require('../../outbox-crypto');
 const { obtenerConfigCorreo } = require('../../email-provider');
 const INTROSPECT = require('./internal-transport.cjs');
+const { registerSessionRestore, registerTwoFactorRoutes, sessionIssuer, registerSupplyLocation } = require('./account-routes.cjs');
 
 const READY_TABLES = ['usuarios', 'suministros', 'usuario_2fa', 'usuario_2fa_recuperacion', 'desafios_2fa',
     'registros_correo_pendientes', 'registros_correo_envios', 'correo_outbox',
@@ -46,7 +47,7 @@ function createService({ pool, env = process.env, hooks = {} }) {
     const app = express();
     app.set('trust proxy', 1); // Internet -> proxy único -> servicio.
     app.disable('x-powered-by');
-    app.use(helmet({ contentSecurityPolicy: false }));
+    app.use(apiSecurityHeaders());
     const ORIGENES_PERMITIDOS = obtenerConfiguracion(env).origenes;
     const origenPermitido = origen => !origen || ORIGENES_PERMITIDOS.includes(origen);
     app.use(cors({ origin: (origen, cb) => cb(null, origenPermitido(origen)),
@@ -116,15 +117,7 @@ function createService({ pool, env = process.env, hooks = {} }) {
         secreto: configCorreo && configCorreo.secreto, generarClaveHash, verificarClave,
         correoPermitido: env.EMAIL_REGISTRATION_ALLOWED_EMAIL || null,
         altasHabilitadas: env.EMAIL_REGISTRATION_ENABLED === '1',
-        emitirSesion: async ({ id_usuario, numero_suministro }) => {
-            const { rows: [fila] } = await pool.query(`SELECT u.id_usuario,u.correo,u.rol,u.activo,s.id_suministro,s.numero_suministro
-                FROM usuarios u JOIN suministros s ON s.id_usuario=u.id_usuario
-                WHERE u.id_usuario=$1 AND s.numero_suministro=$2`, [id_usuario, numero_suministro]);
-            if (!fila || fila.activo !== true || fila.rol !== 'usuario') return null;
-            return { token: generarTokenAcceso(fila),
-                usuario: { id_usuario: fila.id_usuario, correo: fila.correo, rol: fila.rol },
-                suministro: { id_suministro: fila.id_suministro, numero_suministro: fila.numero_suministro } };
-        } });
+        emitirSesion: sessionIssuer(pool, generarTokenAcceso) });
 
     // --- Autenticación por petición (fail-closed, verbatim del monolito) ---
     async function requiereAuth(req, res, next) {
@@ -166,10 +159,10 @@ function createService({ pool, env = process.env, hooks = {} }) {
         }
     }
     function requiereAdmin(req, res, next) {
-        requiereAuth(req, res, () => {
+        return requiereAuth(req, res, () => {
             if (!req.user || req.user.rol !== 'admin') return res.status(403).json({ estado: 'error', mensaje: 'Acceso denegado.' });
             return next();
-        });
+        }).catch(next);
     }
     function puedeVerSuministro(req, numeroSuministro) {
         if (!req.user) return false;
@@ -183,47 +176,12 @@ function createService({ pool, env = process.env, hooks = {} }) {
     registerSupplyAdmin(app, { pool, ownership, authorize: requiereAdmin, limit: limitadorGenerico(60, 15),
         closeSockets: id => cerrarSocketsUsuario(id, 'titularidad') });
 
-    // Restauración Android: verifica JWT y estado actual; no emite tokens nuevos.
-    app.get('/api/auth/session', (req, res, next) => { res.set('Cache-Control', 'no-store'); next(); },
-        requiereAuth, async (req, res) => {
-            if (req.user.rol !== 'usuario' || !req.user.numero_suministro) {
-                return res.status(403).json({ estado: 'error', mensaje: 'Acceso denegado.' });
-            }
-            try {
-                const result = await pool.query('SELECT correo FROM usuarios WHERE id_usuario=$1', [req.user.id_usuario]);
-                if (!result.rowCount) return res.status(403).json({ estado: 'error', mensaje: 'Acceso denegado.' });
-                return res.json({ estado: 'ok', usuario: { id_usuario: req.user.id_usuario, rol: req.user.rol, correo: result.rows[0].correo },
-                    suministro: { id_suministro: req.user.id_suministro, numero_suministro: req.user.numero_suministro } });
-            } catch (_) {
-                return res.status(500).json({ estado: 'error', mensaje: 'No se pudo comprobar la sesión.' });
-            }
-        });
+    registerSessionRestore(app, { pool, requiereAuth });
 
     registrarRutasCorreo(app, registroCorreo, { registro: limiteRegistro,
         verificacion: limitadorGenerico(30, 15), reenvio: limitadorGenerico(10, 15), consulta: limitadorGenerico(240, 15) });
 
-    for (const [ruta, action, autenticada] of [
-        ['login', 'login', false], ['setup', 'setup', true], ['confirm', 'confirm', true],
-        ['disable', 'disable', true], ['recovery', 'regenerate', true]
-    ]) {
-        const handlers = [limitadorGenerico(20, 15)];
-        if (autenticada) handlers.push(requiereAuth);
-        app.post('/api/auth/2fa/' + ruta, ...handlers, async (req, res) => {
-            res.set('Cache-Control', 'no-store');
-            if (autenticada && !['usuario', 'admin'].includes(req.user.rol)) return res.status(403).json({ estado: 'error', mensaje: 'Acceso denegado.' });
-            try {
-                const result = autenticada ? await dosFactores[action](req.user.id_usuario, req.body || {}, req.user) : await dosFactores[action](req.body || {});
-                if (result.error) return res.status(result.error.status).json({ estado: 'error', mensaje: result.error.mensaje, ...(result.error.codigo ? { codigo: result.error.codigo } : {}) });
-                return res.json(result);
-            } catch (_) { return res.status(503).json({ estado: 'error', mensaje: 'No se pudo completar la operación de seguridad. Reintenta más tarde.' }); }
-        });
-    }
-    app.get('/api/auth/2fa', requiereAuth, async (req, res) => {
-        res.set('Cache-Control', 'no-store');
-        if (!['usuario', 'admin'].includes(req.user.rol)) return res.status(403).json({ estado: 'error', mensaje: 'Acceso denegado.' });
-        try { return res.json(await dosFactores.status(req.user.id_usuario)); }
-        catch (_) { return res.status(503).json({ estado: 'error', mensaje: 'No se pudo consultar la seguridad de la cuenta.' }); }
-    });
+    registerTwoFactorRoutes(app, { requiereAuth, limitadorGenerico, dosFactores });
 
     registerPasswordRecovery(app, passwordRecovery, { requestLimit: limitadorGenerico(10, 15),
         verifyLimit: limitadorGenerico(30, 15), completeLimit: limitadorGenerico(10, 15) });
@@ -333,37 +291,7 @@ function createService({ pool, env = process.env, hooks = {} }) {
         }
     });
 
-    app.patch('/api/admin/suministros/:id/ubicacion', requiereAdmin, async (req, res) => {
-        try {
-            const idSuministro = Number(req.params.id);
-            if (!Number.isInteger(idSuministro) || idSuministro <= 0) {
-                return res.status(404).json({ estado: 'error', mensaje: 'Suministro no encontrado.' });
-            }
-            let { distrito, zona } = req.body || {};
-            const normalizar = (v, max) => {
-                if (v === null || v === undefined) return null;
-                const s = String(v).trim();
-                if (s === '') return null;
-                if (s.length > max) return { error: true };
-                return s;
-            };
-            const dNorm = normalizar(distrito, 100);
-            const zNorm = normalizar(zona, 150);
-            if ((dNorm && dNorm.error) || (zNorm && zNorm.error)) {
-                return res.status(400).json({ estado: 'error', mensaje: 'Distrito (máx. 100) o zona (máx. 150) demasiado largos.' });
-            }
-            const resultado = await pool.query(
-                `UPDATE suministros SET distrito = $1, zona = $2 WHERE id_suministro = $3
-                 RETURNING id_suministro, numero_suministro, distrito, zona;`, [dNorm, zNorm, idSuministro]);
-            if (resultado.rowCount === 0) {
-                return res.status(404).json({ estado: 'error', mensaje: 'Suministro no encontrado.' });
-            }
-            await emitirPerfilActualizado(idSuministro);
-            return res.json({ estado: 'ok', suministro: resultado.rows[0] });
-        } catch (_) {
-            return res.status(500).json({ estado: 'error', mensaje: 'Error interno del servidor.' });
-        }
-    });
+    registerSupplyLocation(app, { pool, requiereAdmin, notificarCambio: emitirPerfilActualizado });
 
     if (env.MICROSERVICES_REPORTING === '1') {
         require('./reporting.cjs').registerRoutes(app, { pool, requiereAdmin, sharedStorage: true });
@@ -425,7 +353,7 @@ function createService({ pool, env = process.env, hooks = {} }) {
             } catch (_) {
                 return reply(503, { version: 1, vigente: false, motivo: 'unavailable' });
             }
-        })();
+        })().catch(() => { if (!res.writableEnded) res.destroy(); });
     });
 
     // ================== SALUD DEL PROCESO ==================
@@ -471,7 +399,7 @@ if (require.main === module) {
             if (process.send) process.send({ event: 'ready', port: service.port });
         });
         const terminar = () => { const timer = setTimeout(() => process.exit(1), 20000); timer.unref();
-            service.stop().then(() => { clearTimeout(timer); process.exit(0); }); };
+            service.stop().then(() => { clearTimeout(timer); process.exit(0); }, () => process.exit(1)); };
         process.once('SIGTERM', terminar); process.once('SIGINT', terminar);
     } catch (_) {
         console.error(JSON.stringify({ service: 'auth', event: 'configuration_error' }));

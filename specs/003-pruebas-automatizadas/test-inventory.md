@@ -2,7 +2,7 @@
 
 Generado por `node scripts/test-catalog.cjs --write`. Clasificación revisada para listas explícitas; señales estáticas fuera de ellas no acreditan ejecución.
 
-124 archivos (incluye helpers). Duplicados exactos: 0. Sin entrada npm histórica directa: 72. Ver JSON para imports, variables, referencias y scripts. Los hashes detectan deriva de contenido.
+128 archivos (incluye helpers). Duplicados exactos: 0. Sin entrada npm histórica directa: 76. Ver JSON para imports, variables, referencias y scripts. Los hashes detectan deriva de contenido.
 
 | Archivo | Tipo | Grupo nuevo | Requisitos | Riesgo |
 |---|---|---|---|---|
@@ -10,6 +10,7 @@ Generado por `node scripts/test-catalog.cjs --write`. Clasificación revisada pa
 | `Backend/test/auth-gateway.test.cjs` | unitaria | unit | Node22, express | revisada: mocks/archivos temporales/loopback; guard de red |
 | `Backend/test/auth-service-postgres.cjs` | integracion | integration | Node22, jsonwebtoken, otpauth, PostgreSQL sintetico/fixture | opt-in: crea bases hijas y modifica exclusivamente fixtures PG18 |
 | `Backend/test/auth-service.test.cjs` | unitaria | unit | Node22, jsonwebtoken | revisada: mocks/archivos temporales/loopback; guard de red |
+| `Backend/test/child-coverage.cjs` | integracion | fuera por defecto | Node22 | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
 | `Backend/test/config.test.js` | unitaria | unit | Node22, pg | revisada: mocks/archivos temporales/loopback; guard de red |
 | `Backend/test/conversation-production.cjs` | integracion | integration | Node22, jsonwebtoken, PostgreSQL sintetico/fixture | opt-in: crea bases hijas y modifica exclusivamente fixtures PG18 |
 | `Backend/test/conversation.test.cjs` | contrato | contract | Node22, express | revisada: mocks/archivos temporales/loopback; guard de red |
@@ -40,6 +41,7 @@ Generado por `node scripts/test-catalog.cjs --write`. Clasificación revisada pa
 | `Backend/test/microservices-compose.cjs` | integracion | fuera por defecto | Node22, pg | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
 | `Backend/test/notification-transport.test.cjs` | unitaria | unit | Node22 | revisada: mocks/archivos temporales/loopback; guard de red |
 | `Backend/test/notifications-postgres.cjs` | integracion | integration | Node22, PostgreSQL sintetico/fixture | opt-in: crea bases hijas y modifica exclusivamente fixtures PG18 |
+| `Backend/test/operational-routes-postgres.cjs` | integracion | integration | Node22, express, PostgreSQL sintetico/fixture | opt-in: crea bases hijas y modifica exclusivamente fixtures PG18 |
 | `Backend/test/otp-auto-session.cjs` | integracion | fuera por defecto | Node22, jsonwebtoken, PostgreSQL sintetico/fixture | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
 | `Backend/test/pagos-sin-piloto.cjs` | integracion | integration | Node22, PostgreSQL sintetico/fixture | opt-in: crea bases hijas y modifica exclusivamente fixtures PG18 |
 | `Backend/test/password-recovery-fixture.cjs` | helper | fuera por defecto | Node22 | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
@@ -58,6 +60,7 @@ Generado por `node scripts/test-catalog.cjs --write`. Clasificación revisada pa
 | `Backend/test/receipt-profile-compat.cjs` | integracion | integration | Node22, pg, PostgreSQL sintetico/fixture | opt-in: crea bases hijas y modifica exclusivamente fixtures PG18 |
 | `Backend/test/receipt-schema.cjs` | integracion | integration | Node22, PostgreSQL sintetico/fixture | opt-in: crea bases hijas y modifica exclusivamente fixtures PG18 |
 | `Backend/test/resend-fixture.cjs` | helper | fuera por defecto | Node22 | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
+| `Backend/test/service-runtime-postgres.cjs` | integracion | integration | Node22, PostgreSQL sintetico/fixture | opt-in: crea bases hijas y modifica exclusivamente fixtures PG18 |
 | `Backend/test/services-fixture.cjs` | helper | fuera por defecto | Node22, pg | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
 | `Backend/test/services-routing.test.cjs` | contrato | contract | Node22, express | revisada: mocks/archivos temporales/loopback; guard de red |
 | `Backend/test/services-smoke.cjs` | integracion | fuera por defecto | Node22, pngjs, ws, herramientas opt-in indicadas en fuente | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
@@ -88,6 +91,7 @@ Generado por `node scripts/test-catalog.cjs --write`. Clasificación revisada pa
 | `scripts/test/android-upgrade.test.cjs` | contrato | contract | Node22, historial Git y tags | revisada: mocks/archivos temporales/loopback; guard de red |
 | `scripts/test/backend-docker23.cjs` | manual/historica | fuera por defecto | Node22, dependencias Backend instaladas (rutas literales), herramientas opt-in indicadas en fuente | ALTO opt-in: verificar backups/contenedores/destino antes de ejecutar; fuera de runner |
 | `scripts/test/backend-history23.cjs` | manual/historica | fuera por defecto | Node22, PostgreSQL sintetico/fixture, dependencias Backend instaladas (rutas literales) | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
+| `scripts/test/browser-coverage.cjs` | E2E/navegador | fuera por defecto | Node22, v8-to-istanbul, istanbul-lib-coverage, istanbul-lib-report, istanbul-reports | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
 | `scripts/test/chatbot-ui-checks.cjs` | helper | fuera por defecto | Node22 | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
 | `scripts/test/client-checks.cjs` | helper | fuera por defecto | Node22 | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
 | `scripts/test/client-consumption.test.cjs` | unitaria | unit | Node22 | revisada: mocks/archivos temporales/loopback; guard de red |

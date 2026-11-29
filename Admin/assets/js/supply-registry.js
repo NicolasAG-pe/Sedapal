@@ -107,10 +107,10 @@
       }
     }
 
-    el('search').addEventListener('submit', event => { event.preventDefault(); load(); });
+    el('search').addEventListener('submit', event => { event.preventDefault(); load().catch(error => notify(error.message)); });
     el('new').addEventListener('click', () => edit(null));
     el('cancel').addEventListener('click', clear);
-    el('more').addEventListener('click', () => load(true));
+    el('more').addEventListener('click', () => load(true).catch(error => notify(error.message)));
     form.addEventListener('submit', async event => {
       event.preventDefault();
       const release = global.HMShared.ui.beginForm(form);

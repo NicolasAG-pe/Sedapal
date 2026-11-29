@@ -4,7 +4,7 @@ const https = require('node:https');
 const { isIP } = require('node:net');
 const express = require('express');
 const cors = require('cors');
-const helmet = require('helmet');
+const { apiSecurityHeaders } = require('../http-security.cjs');
 const { obtenerConfiguracion } = require('../../config');
 const { AUTH_CONTRACT } = require('../../auth-contract');
 const { domains, destination } = require('./routes.cjs');
@@ -45,7 +45,7 @@ function requestUpstream(req, origin, trustIngress, extra = {}) {
 function createGateway({ origins, allowedOrigins, trustIngress = false }) {
     const app = express();
     app.disable('x-powered-by');
-    app.use(helmet({ contentSecurityPolicy: false }));
+    app.use(apiSecurityHeaders());
     app.use(cors({ origin: (value, done) => done(null, !value || allowedOrigins.includes(value)),
         methods: ['GET', 'POST', 'PATCH', 'OPTIONS'], allowedHeaders: ['Content-Type', 'Authorization', 'X-Hidro-Auth-Contract'],
         maxAge: 600, credentials: true }));

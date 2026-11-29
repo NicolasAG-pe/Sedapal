@@ -9,6 +9,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { fork } = require('node:child_process');
+const { coverageEnv } = require('./child-coverage.cjs');
 const path = require('node:path');
 const net = require('node:net');
 const jwt = require('jsonwebtoken');
@@ -51,7 +52,7 @@ for (const integrated of [false, true]) test(integrated
     await new Promise(resolve => reservation.listen(0, '127.0.0.1', resolve));
     const puerto = reservation.address().port;
     await new Promise(resolve => reservation.close(resolve));
-    const ambiente = () => ({ ...fixtureEnv, PATH: process.env.PATH, NODE_ENV: 'test', PORT: String(puerto),
+    const ambiente = () => ({ ...fixtureEnv, ...coverageEnv(), PATH: process.env.PATH, NODE_ENV: 'test', PORT: String(puerto),
         DATABASE_URL: `postgresql://hm_fixture:fixture-only-not-production@127.0.0.1:${db.connection.port}/${db.connection.database}`,
         EMAIL_REGISTRATION_ENABLED: '1', RESEND_FROM: 'correo@example.invalid', TOTP_ENROLLMENT_ENABLED: '1',
         ...(integrated ? { PASSWORD_RECOVERY_ENABLED: '1' } : {}), ...secretos });

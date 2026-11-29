@@ -46,7 +46,7 @@ El lock raíz y `npm ci` se reservan para herramientas Capacitor cuando se neces
 
 `compose.integration.yaml` sirve para comprobar la migración progresiva sin tocar `compose.yaml`. Crea `hidro-ms120-integration`, PostgreSQL temporal en memoria, Auth, Notifications en modo `stub`, worker de outbox y Backend. Web y Admin solo se publican en `127.0.0.1:8180` y `127.0.0.1:8181`; base, worker, Auth y Notifications permanecen en la red interna.
 
-Crear un archivo privado nuevo `.env.integration` con seis secretos de fixture distintos: `LAB_AUTH_TOKEN_SECRET`, `LAB_EMAIL_OTP_SECRET`, `LAB_EMAIL_OUTBOX_KEY`, `LAB_TOTP_ENCRYPTION_KEY`, `LAB_AUTH_INTERNAL_SECRET` y `LAB_NOTIFICATIONS_INTERNAL_SECRET`. Puede usarse la misma forma de generación descrita en `.env.microservicios.example`; no copiar `.env` ni claves reales.
+Crear un archivo privado nuevo `.env.integration` con siete secretos de fixture distintos: `LAB_AUTH_TOKEN_SECRET`, `LAB_EMAIL_OTP_SECRET`, `LAB_EMAIL_OUTBOX_KEY`, `LAB_TOTP_ENCRYPTION_KEY`, `LAB_AUTH_INTERNAL_SECRET`, `LAB_NOTIFICATIONS_INTERNAL_SECRET` y `LAB_DB_PASSWORD` (contraseña del PostgreSQL temporal; ya no está escrita en el Compose). Puede usarse la misma forma de generación descrita en `.env.microservicios.example`; no copiar `.env` ni claves reales.
 
 ```bash
 docker compose --env-file .env.integration -f compose.integration.yaml config --quiet

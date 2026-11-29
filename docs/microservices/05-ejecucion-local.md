@@ -21,7 +21,7 @@ independencia de almacenes.
 
 ```sh
 cp .env.microservicios.example .env.microservicios
-# Completar las seis claves con openssl rand (ver la plantilla) y chmod 600.
+# Completar las claves y LAB_DB_PASSWORD con openssl rand (ver la plantilla) y chmod 600.
 docker compose --env-file .env.microservicios -f compose.microservices.yaml up -d --build
 docker compose --env-file .env.microservicios -f compose.microservices.yaml ps
 ```

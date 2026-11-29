@@ -3,6 +3,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { fork } = require('node:child_process');
+const { coverageEnv } = require('./child-coverage.cjs');
 const path = require('node:path');
 const net = require('node:net');
 const { iniciar } = require('./email-api.cjs');
@@ -20,7 +21,7 @@ test('OTP transaccional con Notifications en otro proceso; caída y reinicio no 
     let child, stopped, logs = '';
     async function start(provider = 'resend') {
         child = fork(path.resolve(__dirname, '../services/notifications/server.cjs'), [], { silent: true,
-            env: { PATH: process.env.PATH, NODE_ENV: 'test', PORT: String(port), EMAIL_PROVIDER: provider, NOTIFICATIONS_INTERNAL_SECRET: secret, NOTIFICATIONS_DELIVERY_MODE: 'stub' } });
+            env: { ...coverageEnv(), PATH: process.env.PATH, NODE_ENV: 'test', PORT: String(port), EMAIL_PROVIDER: provider, NOTIFICATIONS_INTERNAL_SECRET: secret, NOTIFICATIONS_DELIVERY_MODE: 'stub' } });
         child.stdout.on('data', b => { logs += b; }); child.stderr.on('data', b => { logs += b; });
         stopped = new Promise(resolve => child.once('exit', (code, signal) => resolve({ code, signal })));
         await Promise.race([new Promise(resolve => child.once('message', resolve)), stopped.then(() => { throw Error('Notifications no arrancó'); }),

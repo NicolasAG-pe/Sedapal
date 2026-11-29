@@ -27,8 +27,15 @@ const idOfEnv = env => env.HIDRO_FERIA_RESET_ID;
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const quoted = value => "'" + String(value).replaceAll("'", "''") + "'";
 
+// Binario de Docker en una ruta fija del sistema: no depende del PATH heredado.
+function dockerBinary() {
+    const found = ['/usr/bin/docker', '/usr/local/bin/docker'].find(file => fs.existsSync(file));
+    if (!found) throw Error('No se encontró Docker en /usr/bin ni /usr/local/bin.');
+    return found;
+}
+
 function docker(args, { input, output = 'pipe' } = {}) {
-    const result = spawnSync('docker', ['--host', 'unix:///var/run/docker.sock', ...args],
+    const result = spawnSync(dockerBinary(), ['--host', 'unix:///var/run/docker.sock', ...args],
         { stdio: [input === undefined ? 'ignore' : 'pipe', output, 'pipe'], input, maxBuffer: 8 * 1024 * 1024 });
     if (result.status !== 0) {
         const detail = result.stderr?.toString() || result.error?.code || '';

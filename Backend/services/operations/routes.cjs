@@ -3,6 +3,52 @@ const { createIncidentTracking, registerIncidentTracking, TrackingError } = requ
 const { validarCorteAdmin } = require('../../admin-date-validation');
 
 function registerRoutes(app, { pool, requiereAuth, requiereAdmin, limitadorGenerico, limiteOperacionesSensibles, puedeVerSuministro, emitirASuministro, emitirAAdmins, emitirAAutenticados, crearNotificacion, sharedStorage = false }) {
+    const fotoNoEncontrada = res => res.status(404).json({ estado: "error", mensaje: "Fotografía no encontrada." });
+    function errorInterno(res, error) {
+        console.error('Error ejecutando la ruta.', { codigo: error.code || 'desconocido' });
+        return res.status(500).json({ estado: "error", mensaje: "Error interno del servidor." });
+    }
+    function idPositivo(valor) {
+        const id = Number(valor);
+        return Number.isInteger(id) && id > 0 ? id : null;
+    }
+    // Envía la fotografía devuelta por la consulta si existe y su MIME almacenado está permitido.
+    async function enviarFoto(res, consulta, valores) {
+        const fila = (await pool.query(consulta, valores)).rows[0];
+        const mime = String(fila?.foto_mime || '').toLowerCase();
+        if (!fila?.foto || FOTO_MIMES_PERMITIDOS.indexOf(mime) === -1) return fotoNoEncontrada(res);
+        res.set('Content-Type', mime);
+        res.set('Content-Length', String(fila.foto.length));
+        return res.send(fila.foto);
+    }
+    // Cortes que ve un titular: vigentes (no cancelados ni finalizados).
+    const CORTES_VIGENTES = `
+        SELECT c.id_corte, c.alcance, c.distrito, c.zona, c.motivo, c.fecha_inicio, c.fecha_fin,
+               CASE WHEN NOW() < c.fecha_inicio THEN 'Programado'
+                    WHEN NOW() > c.fecha_fin THEN 'Finalizado'
+                    ELSE 'En proceso' END AS estado
+        FROM cortes_servicio c
+        WHERE c.alcance IN ('Zona', 'General')
+          AND c.fecha_inicio IS NOT NULL AND c.fecha_fin IS NOT NULL
+          AND NOT COALESCE(c.cancelado, FALSE)
+          AND NOW() <= c.fecha_fin`;
+    // Respuesta común de cortes para un suministro: generales y los de su distrito y zona.
+    async function cortesDelSuministro(numeroSuministro, ubicacion) {
+        const distrito = ubicacion ? ubicacion.distrito : null;
+        const zona = ubicacion ? ubicacion.zona : null;
+        const resultado = await pool.query(CORTES_VIGENTES + `
+          AND (c.alcance = 'General'
+               OR ($1::text IS NOT NULL AND $2::text IS NOT NULL AND c.distrito = $1 AND c.zona = $2))
+        ORDER BY c.fecha_inicio ASC;`, [distrito, zona]);
+        return {
+            suministro: numeroSuministro,
+            ubicacion: { distrito, zona },
+            actualizado_en: new Date().toISOString(),
+            cantidad: resultado.rowCount,
+            cortes: resultado.rows
+        };
+    }
+
     app.get("/api/incidencias/:suministro", requiereAuth, async (req, res) => {
 
         try {
@@ -55,51 +101,13 @@ function registerRoutes(app, { pool, requiereAuth, requiereAdmin, limitadorGener
 
     app.get("/api/incidencias/:id/foto", requiereAuth, async (req, res) => {
         try {
-            const idIncidencia = Number(req.params.id);
-
-            if (!Number.isInteger(idIncidencia) || idIncidencia <= 0) {
-                return res.status(404).json({
-                    estado: "error",
-                    mensaje: "Fotografía no encontrada."
-                });
-            }
-
-            const resultado = await pool.query(
-                `SELECT foto, foto_mime
-                 FROM incidencias
-                 WHERE id_incidencia = $1
-                   AND id_suministro = $2
-                 LIMIT 1;`,
-                [idIncidencia, req.user.id_suministro]
-            );
-
-            if (resultado.rowCount === 0 || !resultado.rows[0].foto) {
-                return res.status(404).json({
-                    estado: "error",
-                    mensaje: "Fotografía no encontrada."
-                });
-            }
-
-            const mime = String(resultado.rows[0].foto_mime || '').toLowerCase();
-
-            if (FOTO_MIMES_PERMITIDOS.indexOf(mime) === -1) {
-                return res.status(404).json({
-                    estado: "error",
-                    mensaje: "Fotografía no encontrada."
-                });
-            }
-
-            res.set('Content-Type', mime);
-            res.set('Content-Length', String(resultado.rows[0].foto.length));
-            return res.send(resultado.rows[0].foto);
-
+            const idIncidencia = idPositivo(req.params.id);
+            if (!idIncidencia) return fotoNoEncontrada(res);
+            // El titular solo recupera fotografías de incidencias de su propio suministro.
+            return await enviarFoto(res, `SELECT foto, foto_mime FROM incidencias
+                WHERE id_incidencia = $1 AND id_suministro = $2 LIMIT 1;`, [idIncidencia, req.user.id_suministro]);
         } catch (error) {
-            console.error('Error ejecutando la ruta.', { codigo: error.code || 'desconocido' });
-
-            return res.status(500).json({
-                estado: "error",
-                mensaje: "Error interno del servidor."
-            });
+            return errorInterno(res, error);
         }
     });
 
@@ -264,141 +272,42 @@ function registerRoutes(app, { pool, requiereAuth, requiereAdmin, limitadorGener
             });
 
         } catch (error) {
-            console.error('Error ejecutando la ruta.', { codigo: error.code || 'desconocido' });
-
-            return res.status(500).json({
-                estado: "error",
-                mensaje: "Error interno del servidor."
-            });
+            return errorInterno(res, error);
         }
     });
 
     app.get("/api/cortes", async (req, res) => {
         try {
-            const consulta = `
-                SELECT
-                  c.id_corte,
-                  c.alcance,
-                  c.distrito,
-                  c.zona,
-                  c.motivo,
-                  c.fecha_inicio,
-                  c.fecha_fin,
-                  CASE
-                    WHEN NOW() < c.fecha_inicio THEN 'Programado'
-                    WHEN NOW() > c.fecha_fin THEN 'Finalizado'
-                    ELSE 'En proceso'
-                  END AS estado
-                FROM cortes_servicio c
-                WHERE c.alcance IN ('Zona', 'General')
-                  AND c.fecha_inicio IS NOT NULL
-                  AND c.fecha_fin IS NOT NULL
-                  AND NOT COALESCE(c.cancelado, FALSE)
-                  AND NOW() <= c.fecha_fin
-                ORDER BY c.fecha_inicio ASC;
-            `;
-
-            const resultado = await pool.query(consulta);
-
+            const resultado = await pool.query(CORTES_VIGENTES + ' ORDER BY c.fecha_inicio ASC;');
             res.json({
                 actualizado_en: new Date().toISOString(),
                 cantidad: resultado.rowCount,
                 cortes: resultado.rows
             });
-
         } catch (error) {
-            console.error('Error ejecutando la ruta.', { codigo: error.code || 'desconocido' });
-
-            return res.status(500).json({
-                estado: "error",
-                mensaje: "Error interno del servidor."
-            });
+            return errorInterno(res, error);
         }
     });
 
     app.get("/api/cortes/:suministro", requiereAuth, async (req, res) => {
         try {
             const numeroSuministro = String(req.params.suministro || '').trim();
-
             if (!/^\d{9}$/.test(numeroSuministro)) {
                 return res.status(400).json({
                     estado: "error",
                     mensaje: "El número de suministro debe contener 9 dígitos."
                 });
             }
-
             if (!puedeVerSuministro(req, numeroSuministro)) {
                 return res.status(403).json({ estado: "error", mensaje: "Acceso denegado." });
             }
-
-            const suministroResultado = await pool.query(
-                `SELECT distrito, zona
-                 FROM suministros
-                 WHERE numero_suministro = $1
-                 LIMIT 1;`,
+            const ubicacion = (await pool.query(
+                `SELECT distrito, zona FROM suministros WHERE numero_suministro = $1 LIMIT 1;`,
                 [numeroSuministro]
-            );
-
-            const distritoSuministro = suministroResultado.rowCount > 0
-                ? suministroResultado.rows[0].distrito
-                : null;
-            const zonaSuministro = suministroResultado.rowCount > 0
-                ? suministroResultado.rows[0].zona
-                : null;
-
-            const consulta = `
-                SELECT
-                  c.id_corte,
-                  c.alcance,
-                  c.distrito,
-                  c.zona,
-                  c.motivo,
-                  c.fecha_inicio,
-                  c.fecha_fin,
-                  CASE
-                    WHEN NOW() < c.fecha_inicio THEN 'Programado'
-                    WHEN NOW() > c.fecha_fin THEN 'Finalizado'
-                    ELSE 'En proceso'
-                  END AS estado
-                FROM cortes_servicio c
-                WHERE c.alcance IN ('Zona', 'General')
-                  AND c.fecha_inicio IS NOT NULL
-                  AND c.fecha_fin IS NOT NULL
-                  AND NOT COALESCE(c.cancelado, FALSE)
-                  AND NOW() <= c.fecha_fin
-                  AND (
-                    c.alcance = 'General'
-                    OR (
-                      $1::text IS NOT NULL AND $2::text IS NOT NULL
-                      AND c.distrito = $1 AND c.zona = $2
-                    )
-                  )
-                ORDER BY c.fecha_inicio ASC;
-            `;
-
-            const resultado = await pool.query(
-                consulta,
-                [distritoSuministro, zonaSuministro]
-            );
-
-            res.json({
-                suministro: numeroSuministro,
-                ubicacion: {
-                    distrito: distritoSuministro,
-                    zona: zonaSuministro
-                },
-                actualizado_en: new Date().toISOString(),
-                cantidad: resultado.rowCount,
-                cortes: resultado.rows
-            });
-
+            )).rows[0];
+            res.json(await cortesDelSuministro(numeroSuministro, ubicacion));
         } catch (error) {
-            console.error('Error ejecutando la ruta.', { codigo: error.code || 'desconocido' });
-
-            return res.status(500).json({
-                estado: "error",
-                mensaje: "Error interno del servidor."
-            });
+            return errorInterno(res, error);
         }
     });
 
@@ -443,12 +352,7 @@ function registerRoutes(app, { pool, requiereAuth, requiereAdmin, limitadorGener
             });
 
         } catch (error) {
-            console.error('Error ejecutando la ruta.', { codigo: error.code || 'desconocido' });
-
-            return res.status(500).json({
-                estado: "error",
-                mensaje: "Error interno del servidor."
-            });
+            return errorInterno(res, error);
         }
     });
 
@@ -497,12 +401,7 @@ function registerRoutes(app, { pool, requiereAuth, requiereAdmin, limitadorGener
             });
 
         } catch (error) {
-            console.error('Error ejecutando la ruta.', { codigo: error.code || 'desconocido' });
-
-            return res.status(500).json({
-                estado: "error",
-                mensaje: "Error interno del servidor."
-            });
+            return errorInterno(res, error);
         }
     });
 
@@ -542,12 +441,7 @@ function registerRoutes(app, { pool, requiereAuth, requiereAdmin, limitadorGener
             });
 
         } catch (error) {
-            console.error('Error ejecutando la ruta.', { codigo: error.code || 'desconocido' });
-
-            return res.status(500).json({
-                estado: "error",
-                mensaje: "Error interno del servidor."
-            });
+            return errorInterno(res, error);
         }
     });
 
@@ -609,12 +503,7 @@ function registerRoutes(app, { pool, requiereAuth, requiereAdmin, limitadorGener
             });
 
         } catch (error) {
-            console.error('Error ejecutando la ruta.', { codigo: error.code || 'desconocido' });
-
-            return res.status(500).json({
-                estado: "error",
-                mensaje: "Error interno del servidor."
-            });
+            return errorInterno(res, error);
         }
     });
 
@@ -646,61 +535,17 @@ function registerRoutes(app, { pool, requiereAuth, requiereAdmin, limitadorGener
             });
 
         } catch (error) {
-            console.error('Error ejecutando la ruta.', { codigo: error.code || 'desconocido' });
-
-            return res.status(500).json({
-                estado: "error",
-                mensaje: "Error interno del servidor."
-            });
+            return errorInterno(res, error);
         }
     });
 
     app.get("/api/admin/incidencias/:id/foto", requiereAdmin, async (req, res) => {
         try {
-            const idIncidencia = Number(req.params.id);
-
-            if (!Number.isInteger(idIncidencia) || idIncidencia <= 0) {
-                return res.status(404).json({
-                    estado: "error",
-                    mensaje: "Fotografía no encontrada."
-                });
-            }
-
-            const resultado = await pool.query(
-                `SELECT foto, foto_mime
-                 FROM incidencias
-                 WHERE id_incidencia = $1
-                 LIMIT 1;`,
-                [idIncidencia]
-            );
-
-            if (resultado.rowCount === 0 || !resultado.rows[0].foto) {
-                return res.status(404).json({
-                    estado: "error",
-                    mensaje: "Fotografía no encontrada."
-                });
-            }
-
-            const mime = String(resultado.rows[0].foto_mime || '').toLowerCase();
-
-            if (FOTO_MIMES_PERMITIDOS.indexOf(mime) === -1) {
-                return res.status(404).json({
-                    estado: "error",
-                    mensaje: "Fotografía no encontrada."
-                });
-            }
-
-            res.set('Content-Type', mime);
-            res.set('Content-Length', String(resultado.rows[0].foto.length));
-            return res.send(resultado.rows[0].foto);
-
+            const idIncidencia = idPositivo(req.params.id);
+            if (!idIncidencia) return fotoNoEncontrada(res);
+            return await enviarFoto(res, `SELECT foto, foto_mime FROM incidencias WHERE id_incidencia = $1 LIMIT 1;`, [idIncidencia]);
         } catch (error) {
-            console.error('Error ejecutando la ruta.', { codigo: error.code || 'desconocido' });
-
-            return res.status(500).json({
-                estado: "error",
-                mensaje: "Error interno del servidor."
-            });
+            return errorInterno(res, error);
         }
     });
 
@@ -770,8 +615,7 @@ function registerRoutes(app, { pool, requiereAuth, requiereAdmin, limitadorGener
                 }
             });
         } catch (error) {
-            console.error('Error ejecutando la ruta.', { codigo: error.code || 'desconocido' });
-            return res.status(500).json({ estado: "error", mensaje: "Error interno del servidor." });
+            return errorInterno(res, error);
         }
     });
 
@@ -788,8 +632,7 @@ function registerRoutes(app, { pool, requiereAuth, requiereAdmin, limitadorGener
             );
             return res.json({ cantidad: resultado.rowCount, solicitudes: resultado.rows });
         } catch (error) {
-            console.error('Error ejecutando la ruta.', { codigo: error.code || 'desconocido' });
-            return res.status(500).json({ estado: "error", mensaje: "Error interno del servidor." });
+            return errorInterno(res, error);
         }
     });
 
@@ -835,8 +678,7 @@ function registerRoutes(app, { pool, requiereAuth, requiereAdmin, limitadorGener
             );
             return res.json({ cantidad: resultado.rowCount, solicitudes: resultado.rows });
         } catch (error) {
-            console.error('Error ejecutando la ruta.', { codigo: error.code || 'desconocido' });
-            return res.status(500).json({ estado: "error", mensaje: "Error interno del servidor." });
+            return errorInterno(res, error);
         }
     });
 
@@ -900,8 +742,7 @@ function registerRoutes(app, { pool, requiereAuth, requiereAdmin, limitadorGener
             emitirASuministro(sol.id_suministro, 'atencion:actualizada', { id: sol.id_solicitud, estado: sol.estado });
             return res.json({ estado: "ok", solicitud: sol });
         } catch (error) {
-            console.error('Error ejecutando la ruta.', { codigo: error.code || 'desconocido' });
-            return res.status(500).json({ estado: "error", mensaje: "Error interno del servidor." });
+            return errorInterno(res, error);
         }
     });
 
@@ -924,37 +765,13 @@ function registerRoutes(app, { pool, requiereAuth, requiereAdmin, limitadorGener
 
     app.get("/api/me/cortes", requiereAuth, async (req, res) => {
         try {
-            const sum = await pool.query(
+            const ubicacion = (await pool.query(
                 `SELECT distrito, zona FROM suministros WHERE id_suministro = $1 LIMIT 1;`,
                 [req.user.id_suministro]
-            );
-            const distritoSuministro = sum.rowCount > 0 ? sum.rows[0].distrito : null;
-            const zonaSuministro = sum.rowCount > 0 ? sum.rows[0].zona : null;
-            const resultado = await pool.query(
-                `SELECT c.id_corte, c.alcance, c.distrito, c.zona, c.motivo, c.fecha_inicio, c.fecha_fin,
-                        CASE WHEN NOW() < c.fecha_inicio THEN 'Programado'
-                             WHEN NOW() > c.fecha_fin THEN 'Finalizado'
-                             ELSE 'En proceso' END AS estado
-                 FROM cortes_servicio c
-                 WHERE c.alcance IN ('Zona', 'General')
-                   AND c.fecha_inicio IS NOT NULL AND c.fecha_fin IS NOT NULL
-                   AND NOT COALESCE(c.cancelado, FALSE)
-                   AND NOW() <= c.fecha_fin
-                   AND (c.alcance = 'General'
-                        OR ($1::text IS NOT NULL AND $2::text IS NOT NULL AND c.distrito = $1 AND c.zona = $2))
-                 ORDER BY c.fecha_inicio ASC;`,
-                [distritoSuministro, zonaSuministro]
-            );
-            return res.json({
-                suministro: req.user.numero_suministro,
-                ubicacion: { distrito: distritoSuministro, zona: zonaSuministro },
-                actualizado_en: new Date().toISOString(),
-                cantidad: resultado.rowCount,
-                cortes: resultado.rows
-            });
+            )).rows[0];
+            return res.json(await cortesDelSuministro(req.user.numero_suministro, ubicacion));
         } catch (error) {
-            console.error('Error ejecutando la ruta.', { codigo: error.code || 'desconocido' });
-            return res.status(500).json({ estado: "error", mensaje: "Error interno del servidor." });
+            return errorInterno(res, error);
         }
     });
 }

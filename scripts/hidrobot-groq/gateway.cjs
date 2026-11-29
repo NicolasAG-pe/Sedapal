@@ -9,7 +9,7 @@ const { createGateway } = require('../../Backend/services/gateway/server.cjs');
 const [originsFile, listenText, bridgeText] = process.argv.slice(2);
 const origins = Object.fromEntries(Object.entries(JSON.parse(fs.readFileSync(originsFile, 'utf8')))
     .map(([name, value]) => [name, new URL(value)]));
-assert.deepEqual(Object.keys(origins).sort(), ['auth', 'billing', 'notifications', 'operations', 'realtime']);
+assert.deepEqual(Object.keys(origins).sort((a, b) => a.localeCompare(b)), ['auth', 'billing', 'notifications', 'operations', 'realtime']);
 assert.ok(Object.values(origins).every(url => url.protocol === 'http:' && url.href === url.origin + '/' &&
     (url.hostname === '127.0.0.1' || /^172\.31\.0\.\d+$/.test(url.hostname))));
 const listenPort = Number(listenText);

@@ -43,8 +43,13 @@ async function browser(executable) {
   await new Promise((resolve, reject) => { ws.once('open', resolve); ws.once('error', reject); });
   let id = 0, sessionId;
   const pending = new Map(), requests = [], byRequest = new Map();
+  const sources = new Map(), coverage = [];
   ws.on('message', raw => {
     const message = JSON.parse(raw);
+    if (message.method === 'Debugger.scriptParsed' && /^https?:\/\//.test(message.params.url)) {
+      const { scriptId } = message.params;
+      sources.set(scriptId, command('Debugger.getScriptSource', { scriptId }).then(r => r.scriptSource, () => null));
+    }
     if (message.id && pending.has(message.id)) {
       const job = pending.get(message.id); pending.delete(message.id);
       message.error ? job.reject(new Error(job.method + ': ' + message.error.message)) : job.resolve(message.result);
@@ -73,12 +78,32 @@ async function browser(executable) {
   const { targetId } = await command('Target.createTarget', { url: 'about:blank' }, false);
   ({ sessionId } = await command('Target.attachToTarget', { targetId, flatten: true }, false));
   await command('Runtime.enable'); await command('Page.enable'); await command('Network.enable');
+  // Opcional: cobertura V8 del navegador para el análisis de calidad (scripts/test/browser-coverage.cjs).
+  const coverageDir = process.env.HIDRO_BROWSER_COVERAGE_DIR;
+  if (coverageDir) {
+    await command('Debugger.enable'); await command('Profiler.enable');
+    await command('Profiler.startPreciseCoverage', { callCount: true, detailed: true });
+  }
+  // V8 reinicia los contadores en cada toma: las instantáneas son disjuntas y se suman al convertir.
+  async function snapshotCoverage() {
+    const { result } = await command('Profiler.takePreciseCoverage');
+    for (const entry of result.filter(item => sources.has(item.scriptId))) {
+      const source = await sources.get(entry.scriptId);
+      if (source !== null) coverage.push({ url: entry.url, source, functions: entry.functions });
+    }
+  }
+  async function saveCoverage() {
+    await snapshotCoverage();
+    fs.mkdirSync(coverageDir, { recursive: true });
+    fs.writeFileSync(path.join(coverageDir, 'admin-e2e-' + process.pid + '-' + Date.now() + '.json'), JSON.stringify(coverage));
+  }
   async function evaluate(expression) {
     const value = await command('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
     if (value.exceptionDetails) throw new Error(value.exceptionDetails.exception?.description || value.exceptionDetails.text);
     return value.result.value;
   }
   async function goto(url) {
+    if (coverageDir) await snapshotCoverage();
     await command('Page.navigate', { url });
     await wait(() => evaluate('document.readyState === "complete" && document.URL.startsWith(' + JSON.stringify(url) + ')'), 'carga ' + url);
   }
@@ -90,7 +115,7 @@ async function browser(executable) {
     fs.writeFileSync(file, Buffer.from(result.data, 'base64'));
   }
   return { command, evaluate, goto, click, fill, submit, screenshot, requests,
-    async close() { ws.close(); chrome.kill('SIGTERM'); } };
+    async close() { if (coverageDir) await saveCoverage(); ws.close(); chrome.kill('SIGTERM'); } };
 }
 
 (async () => {
@@ -183,7 +208,7 @@ async function browser(executable) {
     ok('JWT firmado pero expirado y firma alterada son rechazados por la API (401)');
     const userId = user.usuario.id_usuario;
     const supplyId = user.suministro.id_suministro;
-    const routes = [...['server.js', 'services/billing/routes.cjs', 'services/operations/routes.cjs', 'services/auth/reporting.cjs'].map(file => fs.readFileSync(path.join(root, 'Backend', file), 'utf8')).join('\n').matchAll(/app\.(get|post|patch)\(["'](\/api\/admin\/[^"']+)["'], requiereAdmin/g)];
+    const routes = [...['server.js', 'services/billing/routes.cjs', 'services/operations/routes.cjs', 'services/auth/reporting.cjs', 'services/auth/account-routes.cjs'].map(file => fs.readFileSync(path.join(root, 'Backend', file), 'utf8')).join('\n').matchAll(/app\.(get|post|patch)\(["'](\/api\/admin\/[^"']+)["'], requiereAdmin/g)];
     assert.equal(routes.length, 19);
     for (const route of routes) {
       const method = route[1].toUpperCase(), endpoint = route[2].replace(':id', '1');

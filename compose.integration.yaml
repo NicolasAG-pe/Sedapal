@@ -13,7 +13,7 @@ x-node: &node
   volumes: [./Backend:/app:ro]
   networks: [lab]
 x-database: &database
-  DATABASE_URL: postgresql://hm_fixture:fixture-only-not-production@db:5432/hm_email_lab
+  DATABASE_URL: "postgresql://hm_fixture:${LAB_DB_PASSWORD:?Falta LAB_DB_PASSWORD: genera .env.microservicios con .env.microservicios.example}@db:5432/hm_email_lab"
 x-auth: &auth
   <<: *database
   NODE_ENV: test
@@ -35,7 +35,7 @@ services:
     environment:
       POSTGRES_DB: hm_email_lab
       POSTGRES_USER: hm_fixture
-      POSTGRES_PASSWORD: fixture-only-not-production
+      POSTGRES_PASSWORD: "${LAB_DB_PASSWORD:?Falta LAB_DB_PASSWORD: genera .env.microservicios con .env.microservicios.example}"
     # Memoria temporal exclusiva; parar esta base descarta SOLO sus fixtures.
     tmpfs: ['/var/lib/postgresql:rw,nosuid,size=256m']
     volumes:
@@ -49,7 +49,7 @@ services:
   db-init:
     image: postgres:18
     pull_policy: never
-    environment: {PGPASSWORD: fixture-only-not-production}
+    environment: {PGPASSWORD: "${LAB_DB_PASSWORD:?Falta LAB_DB_PASSWORD: genera .env.microservicios con .env.microservicios.example}"}
     volumes: [./Base-de-Datos:/sql:ro]
     networks: [lab]
     command:
@@ -93,7 +93,7 @@ services:
     environment:
       NODE_ENV: test
       EMAIL_WORKER_ENABLED: '1'
-      EMAIL_WORKER_DATABASE_URL: postgresql://hm_fixture:fixture-only-not-production@db:5432/hm_email_lab
+      EMAIL_WORKER_DATABASE_URL: "postgresql://hm_fixture:${LAB_DB_PASSWORD:?Falta LAB_DB_PASSWORD: genera .env.microservicios con .env.microservicios.example}@db:5432/hm_email_lab"
       EMAIL_WORKER_EXPECTED_DATABASE: hm_email_lab
       EMAIL_OUTBOX_KEY: ${LAB_EMAIL_OUTBOX_KEY:?Falta clave outbox}
       EMAIL_PROVIDER: resend
