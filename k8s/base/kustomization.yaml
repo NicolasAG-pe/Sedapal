@@ -12,3 +12,4 @@ configMapGenerator:
       - 11-recuperacion.sql=../../Base-de-Datos/migrations/011_recuperacion_clave.sql
       - 12-notificaciones.sql=../../Base-de-Datos/migrations/012_notificaciones_push.sql
       - 16-titularidad.sql=../../Base-de-Datos/migrations/016_padron_titularidad.sql
+      - 17-acceso-admin.sql=../../Base-de-Datos/migrations/017_acceso_administrativo.sql

@@ -22,8 +22,8 @@
       <p class="hint">Acceso exclusivo para administradores.</p>
       <form id="admin-login-form">
         <div id="admin-login-error" class="login-error" role="alert" hidden></div>
-        <div class="field"><label for="admin-supply">Número de suministro</label>
-          <input id="admin-supply" name="suministro" inputmode="numeric" minlength="9" maxlength="9" pattern="[0-9]{9}" autocomplete="username" required></div>
+        <div class="field"><label for="admin-code">Código administrativo</label>
+          <input id="admin-code" name="codigo_admin" type="text" spellcheck="false" autocapitalize="off" minlength="24" maxlength="24" pattern="[A-Fa-f0-9]{24}" autocomplete="username" required></div>
         <div class="field"><label for="admin-password">Contraseña</label>
           <input id="admin-password" name="password" type="password" autocomplete="current-password" minlength="4" maxlength="128" required></div>
         <button id="admin-login-submit" class="btn btn-primary" type="submit">Ingresar al panel</button>

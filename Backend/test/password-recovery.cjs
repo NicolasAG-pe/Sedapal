@@ -87,16 +87,12 @@ async function user({ admin = false, mfa = false } = {}) {
   ).data;
   const u = { ...a, id: d.usuario.id_usuario, token: d.token };
   if (admin) {
-    await ctx.db.query("UPDATE usuarios SET rol='admin' WHERE id_usuario=$1", [
-      u.id,
-    ]);
-    u.token = (
-      await ctx.request(
-        "login",
-        { numero_suministro: u.numero_suministro, password: u.password },
-        200,
-      )
-    ).data.token;
+    const { adminAccess, loginAdmin } = require('./admin-access-fixture.cjs');
+    const access = await adminAccess(ctx.db, u.id);
+    u.token = (await loginAdmin(ctx.request, access, u.password)).token;
+    u.codigo_admin = access.codigo_admin;
+    [u.factor, u.otherFactor] = access.codes;
+    return u;
   }
   if (mfa) {
     await api("/api/auth/2fa/setup", { password: u.password }, u.token, 200);
@@ -206,6 +202,7 @@ test("mismo contrato para usuario, correo desconocido, no verificado, deshabilit
   await ctx.db.query("UPDATE usuarios SET activo=false WHERE id_usuario=$1", [
     users[2].id,
   ]);
+  await ctx.db.query("UPDATE usuario_2fa SET activo=false WHERE id_usuario=$1", [users[3].id]);
   const start = mails.length;
   const results = [];
   for (const correo of [
@@ -398,8 +395,9 @@ test("2FA usuario y administrador: correo solo no basta, códigos separados y lo
     await api("/api/auth/session", undefined, u.token, 401);
     const login = (
       await ctx.request(
-        "login",
-        { numero_suministro: u.numero_suministro, password: nextPassword },
+        admin ? "admin/login" : "login",
+        admin ? { codigo_admin: u.codigo_admin, password: nextPassword }
+          : { numero_suministro: u.numero_suministro, password: nextPassword },
         202,
       )
     ).data;

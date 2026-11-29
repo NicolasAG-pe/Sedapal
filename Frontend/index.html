@@ -4392,7 +4392,7 @@ async function descargarConstanciaPDF(r, btn){
       row.appendChild(code); row.appendChild(badge);
       const desc = document.createElement('div'); desc.className = 'inc-desc'; desc.textContent = inc.desc;
       const meta = document.createElement('div'); meta.className = 'inc-meta';
-      meta.textContent = inc.fecha + ' · ' + inc.dir + (inc.coords ? ' · ' + inc.coords : '');
+      meta.textContent = inc.fecha + ' · ' + (inc.dir?.trim() || 'Sin referencia registrada') + (inc.coords ? ' · ' + inc.coords : '');
       d.appendChild(row); d.appendChild(desc); d.appendChild(meta);
       if(inc.tieneFoto){
         const box = document.createElement('div'); box.className = 'tbl-actions';

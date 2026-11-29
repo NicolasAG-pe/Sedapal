@@ -2,10 +2,12 @@
 
 Generado por `node scripts/test-catalog.cjs --write`. Clasificación revisada para listas explícitas; señales estáticas fuera de ellas no acreditan ejecución.
 
-128 archivos (incluye helpers). Duplicados exactos: 0. Sin entrada npm histórica directa: 76. Ver JSON para imports, variables, referencias y scripts. Los hashes detectan deriva de contenido.
+130 archivos (incluye helpers). Duplicados exactos: 0. Sin entrada npm histórica directa: 78. Ver JSON para imports, variables, referencias y scripts. Los hashes detectan deriva de contenido.
 
 | Archivo | Tipo | Grupo nuevo | Requisitos | Riesgo |
 |---|---|---|---|---|
+| `Backend/test/admin-access-fixture.cjs` | helper | fuera por defecto | Node22, otpauth | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
+| `Backend/test/admin-provisioning.cjs` | integracion | integration | Node22, otpauth, PostgreSQL sintetico/fixture | opt-in: crea bases hijas y modifica exclusivamente fixtures PG18 |
 | `Backend/test/android-session.cjs` | integracion | integration | Node22, jsonwebtoken, PostgreSQL sintetico/fixture | opt-in: crea bases hijas y modifica exclusivamente fixtures PG18 |
 | `Backend/test/auth-gateway.test.cjs` | unitaria | unit | Node22, express | revisada: mocks/archivos temporales/loopback; guard de red |
 | `Backend/test/auth-service-postgres.cjs` | integracion | integration | Node22, jsonwebtoken, otpauth, PostgreSQL sintetico/fixture | opt-in: crea bases hijas y modifica exclusivamente fixtures PG18 |
@@ -67,10 +69,10 @@ Generado por `node scripts/test-catalog.cjs --write`. Clasificación revisada pa
 | `Backend/test/start-postgres.cjs` | integracion | fuera por defecto | Node22, PostgreSQL sintetico/fixture | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
 | `Backend/test/start.test.cjs` | unitaria | unit | Node22 | revisada: mocks/archivos temporales/loopback; guard de red |
 | `Backend/test/supply-ownership-fixture.cjs` | helper | fuera por defecto | Node22 | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
-| `Backend/test/supply-ownership-postgres.cjs` | integracion | integration | Node22, otpauth, PostgreSQL sintetico/fixture | opt-in: crea bases hijas y modifica exclusivamente fixtures PG18 |
+| `Backend/test/supply-ownership-postgres.cjs` | integracion | integration | Node22, jsonwebtoken, PostgreSQL sintetico/fixture | opt-in: crea bases hijas y modifica exclusivamente fixtures PG18 |
 | `Backend/test/totp-crypto.test.js` | unitaria | unit | Node22 | revisada: mocks/archivos temporales/loopback; guard de red |
 | `Backend/test/totp-key-rotation.cjs` | integracion | fuera por defecto | Node22, PostgreSQL sintetico/fixture | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
-| `Backend/test/two-factor-admin.cjs` | integracion | fuera por defecto | Node22, otpauth, PostgreSQL sintetico/fixture | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
+| `Backend/test/two-factor-admin.cjs` | integracion | integration | Node22, PostgreSQL sintetico/fixture | opt-in: crea bases hijas y modifica exclusivamente fixtures PG18 |
 | `Backend/test/two-factor-audit.cjs` | integracion | fuera por defecto | Node22, otpauth, ws, PostgreSQL sintetico/fixture | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
 | `Backend/test/two-factor.cjs` | integracion | integration | Node22, otpauth, jsonwebtoken, ws, PostgreSQL sintetico/fixture | opt-in: crea bases hijas y modifica exclusivamente fixtures PG18 |
 | `Backend/test/yape-pilot.cjs` | integracion | fuera por defecto | Node22, qrcode, PostgreSQL sintetico/fixture | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |

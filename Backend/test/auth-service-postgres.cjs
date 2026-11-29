@@ -32,7 +32,7 @@ for (const integrated of [false, true]) test(integrated
     const db = await (async () => {
         const { pool: base, connection } = await nuevaBase('ms_auth');
         await base.query(sql('init.sql'));
-        for (const migracion of ['003_verificacion_correo.sql', '006_correo_outbox.sql', '007_usuario_2fa.sql', '011_recuperacion_clave.sql', '016_padron_titularidad.sql']) {
+        for (const migracion of ['003_verificacion_correo.sql', '006_correo_outbox.sql', '007_usuario_2fa.sql', '011_recuperacion_clave.sql', '016_padron_titularidad.sql', '017_acceso_administrativo.sql']) {
             await base.query(sql('migrations/' + migracion));
             await base.query(sql('migrations/' + migracion)); // repetible
         }
@@ -198,9 +198,15 @@ for (const integrated of [false, true]) test(integrated
         `INSERT INTO usuarios(correo,clave_hash,rol,activo) VALUES ($1,$2,'admin',true) RETURNING id_usuario`,
         [adminCorreo, hashFixture('AdminFixture123')]);
     await db.pool.query('INSERT INTO suministros(numero_suministro,id_usuario) VALUES ($1,$2)', ['900800999', admin.id_usuario]);
-    const loginAdmin = await request('/api/auth/login', { metodo: 'POST', cuerpo: { numero_suministro: '900800999', password: 'AdminFixture123' }, ipFija: '198.51.100.7' });
-    assert.equal(loginAdmin.res.status, 200);
-    const adminToken = loginAdmin.data.token;
+    const { adminAccess } = require('./admin-access-fixture.cjs');
+    const adminData = await adminAccess(db.pool, admin.id_usuario, ambiente());
+    const loginAdmin = await request('/api/auth/admin/login', { metodo: 'POST', cuerpo: { codigo_admin: adminData.codigo_admin, password: 'AdminFixture123' }, ipFija: '198.51.100.7' });
+    assert.equal(loginAdmin.res.status, 202);
+    const adminSecond = await request('/api/auth/2fa/login', { metodo: 'POST', cuerpo: {
+        desafio: loginAdmin.data.desafio, codigo: adminData.codes[0]
+    }, ipFija: '198.51.100.7' });
+    assert.equal(adminSecond.res.status, 200);
+    const adminToken = adminSecond.data.token;
     if (integration) {
         assert.equal((await request('/api/admin/recibos', { token: adminToken })).res.status, 200);
         await integration.connect(tokenTras2fa);

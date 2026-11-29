@@ -11,10 +11,11 @@ async function iniciar({ autoDrain = true, registrationEnabled = process.env.EMA
     const { pool: db, connection } = await nuevaBase(databasePrefix);
     await db.query(schemaSql || sql('init.sql'));
     await db.query(sql('migrations/016_padron_titularidad.sql'));
+    await db.query(sql('migrations/017_acceso_administrativo.sql'));
     const authSecret = crypto.randomBytes(32).toString('hex');
     Object.assign(process.env, fixtureEnv, { DATABASE_URL: '', DB_HOST: connection.host, DB_PORT: String(connection.port),
         POSTGRES_DB: connection.database, POSTGRES_USER: connection.user, POSTGRES_PASSWORD: connection.password,
-        AUTH_TOKEN_SECRET: authSecret, EMAIL_OTP_SECRET: crypto.randomBytes(32).toString('hex'),
+        TOTP_ENCRYPTION_KEY: process.env.TOTP_ENCRYPTION_KEY || crypto.randomBytes(32).toString('base64'), AUTH_TOKEN_SECRET: authSecret, EMAIL_OTP_SECRET: crypto.randomBytes(32).toString('hex'),
         EMAIL_OUTBOX_KEY: crypto.randomBytes(32).toString('base64'), RESEND_API_KEY: 'fixture-provider-key', RESEND_FROM: 'correo@example.invalid', NODE_ENV: 'test' });
     // Los fixtures habilitan altas explícitamente; null reproduce configuración ausente.
     if (registrationEnabled === null) delete process.env.EMAIL_REGISTRATION_ENABLED;

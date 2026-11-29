@@ -12,8 +12,8 @@ before(async()=>{
  const png=new PNG({width:2,height:2});png.data.fill(255);fs.writeFileSync(qrPath,PNG.sync.write(png),{mode:0o600});process.env.YAPE_QR_FILE=qrPath;
  for(let n=0;n<3;n++){
   const a=ctx.registro(7000+n),pending=(await ctx.request('register',a,202)).data,u=(await ctx.request('verify-email',ctx.verificar(pending.registro_id,ctx.codigo(a.correo)),201)).data;
-  if(n===2)await ctx.db.query("UPDATE usuarios SET rol='admin' WHERE id_usuario=$1",[u.usuario.id_usuario]);
-  const token=(await ctx.request('login',{numero_suministro:a.numero_suministro,password:a.password},200)).data.token;
+  const { adminAccess, loginAdmin } = require('./admin-access-fixture.cjs');
+  const token=(n===2 ? await loginAdmin(ctx.request, await adminAccess(ctx.db, u.usuario.id_usuario), a.password) : (await ctx.request('login', a, 200)).data).token;
   const s=(await ctx.db.query('SELECT * FROM suministros WHERE id_usuario=$1',[u.usuario.id_usuario])).rows[0];users.push({...s,token});
  }
  provider=crearProveedorSimulado({secret:crypto.randomBytes(32).toString('hex')});service=crearOperacionesPago({pool:ctx.db,env:process.env,proveedor:provider});

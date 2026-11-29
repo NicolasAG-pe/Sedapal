@@ -23,7 +23,7 @@ module.exports = async function ({ chrome:c, origin, output, pool, request, admi
   }
   const before=c.requests.length;
   await login(adminSupply);
-  await wait(()=>c.evaluate('document.getElementById("form-error").textContent.includes("exclusiva para clientes")'),'rechazo admin en cliente');
+  await wait(()=>c.evaluate('document.getElementById("form-error").textContent.includes("Datos de acceso incorrectos")'),'rechazo admin en cliente');
   assert.equal(await c.evaluate('sessionStorage.getItem("hm_token")'),null);
   assert.equal(await c.evaluate('__sockets.length'),0);
   assert.equal(c.requests.slice(before).filter(r=>/\/api\/(me|admin)\//.test(r.url)).length,0);

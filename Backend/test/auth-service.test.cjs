@@ -77,7 +77,7 @@ test('El servicio expone exactamente las rutas del dominio Auth y ninguna ajena'
         'GET /api/auth/session', 'GET /api/me/perfil', 'GET /api/perfil/:suministro', 'GET /live', 'GET /ready',
         'POST ' + PATH, 'POST /api/auth/2fa/confirm', 'POST /api/auth/2fa/disable', 'POST /api/auth/2fa/login',
         'POST /api/auth/2fa/recovery', 'POST /api/auth/2fa/setup', 'POST /api/auth/change-password',
-        'POST /api/auth/login', 'POST /api/auth/otp/register', 'POST /api/auth/otp/resend-verification',
+        'POST /api/auth/admin/login', 'POST /api/auth/login', 'POST /api/auth/otp/register', 'POST /api/auth/otp/resend-verification',
         'POST /api/auth/password-recovery/complete', 'POST /api/auth/password-recovery/request',
         'POST /api/auth/password-recovery/verify', 'POST /api/auth/register', 'POST /api/auth/resend-verification',
         'POST /api/auth/verification-status', 'POST /api/auth/verify-email',
@@ -113,8 +113,8 @@ test('requiereAuth replica el monolito: 401/403 fail-closed y 200 solo con estad
     assert.equal((await s5.fetch('/api/auth/session', bearer(tokenDe()))).status, 401);
     // Sesión vigente: usuario con suministro obtiene sus datos; admin no pasa por session
     assert.equal((await s.fetch('/api/auth/session', bearer(tokenDe()))).status, 200);
-    const s6 = await start(t, { pool: fakePool([[/FROM usuarios u\s+LEFT JOIN suministros s/, () => filaIdentidad({ rol: 'admin', id_suministro: null, numero_suministro: null })]]) });
-    assert.equal((await s6.fetch('/api/auth/session', bearer(tokenDe({ id_usuario: 7, rol: 'admin', token_use: 'access', mfa_version: 0, amr: ['pwd'] })))).status, 403);
+    const s6 = await start(t, { pool: fakePool([[/FROM usuarios u\s+LEFT JOIN suministros s/, () => filaIdentidad({ rol: 'admin', id_suministro: null, numero_suministro: null, mfa_activo: true, mfa_version: 1 })]]) });
+    assert.equal((await s6.fetch('/api/auth/session', bearer(tokenDe({ id_usuario: 7, rol: 'admin', token_use: 'access', mfa_version: 1, amr: ['pwd','otp'] })))).status, 403);
 });
 
 test('Login conserva validaciones, scrypt y claims del monolito', async t => {
@@ -168,8 +168,8 @@ test('Contrato interno de introspección: identidad vigente sin secretos', async
     assert.equal(JSON.stringify(cuerpo).includes('correo'), false);
     // Identidad para rol admin: suministro nulo, no errores
     const s2 = await start(t, { pool: fakePool([[/FROM usuarios u\s+LEFT JOIN suministros s/,
-        () => filaIdentidad({ rol: 'admin', id_suministro: null, numero_suministro: null })]]) });
-    const admin = await createIntrospector(configuration({ AUTH_INTROSPECTION_URL: s2.url, AUTH_INTERNAL_SECRET: INTROSPECT_SECRET }))(tokenDe({ id_usuario: 7, rol: 'admin', token_use: 'access', mfa_version: 0, amr: ['pwd'] }));
+        () => filaIdentidad({ rol: 'admin', id_suministro: null, numero_suministro: null, mfa_activo: true, mfa_version: 1 })]]) });
+    const admin = await createIntrospector(configuration({ AUTH_INTROSPECTION_URL: s2.url, AUTH_INTERNAL_SECRET: INTROSPECT_SECRET }))(tokenDe({ id_usuario: 7, rol: 'admin', token_use: 'access', mfa_version: 1, amr: ['pwd','otp'] }));
     assert.equal(admin.rol, 'admin');
     assert.equal(admin.id_suministro, null);
 });
@@ -224,12 +224,12 @@ test('Revocación administrativa conserva respuestas y activa hooks tras el UPDA
         cerrarSocketsUsuario: (id, motivo) => hooks.eventos.push(['usuario', id, motivo]), emitirPerfil: id => hooks.eventos.push(['perfil', id]) };
     // id 99 = administrador; el resto de identidades sigue siendo usuario corriente
     const pool = fakePool([
-        [/FROM usuarios u\s+LEFT JOIN suministros s/, (sql, params) => filaIdentidad(params[0] === 99 ? { id_usuario: 99, rol: 'admin', id_suministro: null, numero_suministro: null } : {})],
+        [/FROM usuarios u\s+LEFT JOIN suministros s/, (sql, params) => filaIdentidad(params[0] === 99 ? { id_usuario: 99, rol: 'admin', id_suministro: null, numero_suministro: null, mfa_activo: true, mfa_version: 1 } : {})],
         [/UPDATE usuarios SET activo/, () => ({ rows: [{ id_usuario: 8, correo: 'otro@example.invalid', rol: 'usuario', fecha_registro: new Date(), activo: false }], rowCount: 1 })],
         [/SELECT id_suministro FROM suministros WHERE id_usuario/, () => ({ rows: [{ id_suministro: 4 }], rowCount: 1 })]
     ]);
     const s = await start(t, { pool, hooks });
-    const admin = tokenDe({ id_usuario: 99, rol: 'admin', token_use: 'access', mfa_version: 0, amr: ['pwd'] });
+    const admin = tokenDe({ id_usuario: 99, rol: 'admin', token_use: 'access', mfa_version: 1, amr: ['pwd','otp'] });
     const r = await s.fetch('/api/admin/usuarios/8/estado', { ...bearer(admin), method: 'PATCH',
         headers: { ...bearer(admin).headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ activo: false }) });
     assert.equal(r.status, 200);
@@ -247,7 +247,7 @@ test('Revocación administrativa conserva respuestas y activa hooks tras el UPDA
         headers: { ...bearer(tokenDe()).headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ activo: false }) })).status, 403);
     // Ubicación de suministro (propietario Auth de la ubicación)
     const poolUbicacion = fakePool([
-        [/FROM usuarios u\s+LEFT JOIN suministros s/, (sql, params) => filaIdentidad(params[0] === 99 ? { id_usuario: 99, rol: 'admin', id_suministro: null, numero_suministro: null } : {})],
+        [/FROM usuarios u\s+LEFT JOIN suministros s/, (sql, params) => filaIdentidad(params[0] === 99 ? { id_usuario: 99, rol: 'admin', id_suministro: null, numero_suministro: null, mfa_activo: true, mfa_version: 1 } : {})],
         [/UPDATE suministros SET distrito/, () => ({ rows: [{ id_suministro: 3, numero_suministro: '900000007', distrito: 'Comas', zona: 'Zona A' }], rowCount: 1 })]
     ]);
     const s2 = await start(t, { pool: poolUbicacion, hooks });

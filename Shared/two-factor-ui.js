@@ -1,7 +1,7 @@
 /* Solo estado efímero en memoria/DOM. Nunca Preferences, archivos ni WebStorage. */
 (function(global){
   'use strict';
-  global.createHMTwoFactorUI=function({session,apiFetch,showLogin,showChallenge,authenticated,showProfile}){
+  global.createHMTwoFactorUI=function({session,apiFetch,showLogin,showChallenge,authenticated,showProfile,requireFactor=false}){
     const el=id=>document.getElementById('two-factor-'+id);
     let pending=null,active=false,busy=false,generation=0,timer,rotation=null;
     function hidePrivate(){
@@ -50,7 +50,7 @@
       finally{if(epoch===generation){busy=false;region.removeAttribute('aria-busy');for(const b of document.querySelectorAll('#two-factor-login button,#two-factor-controls button'))b.disabled=false;}}
     }
     function render(){
-      el('existing').hidden=!active;el('setup').hidden=active;el('recovery').hidden=!active;el('disable').hidden=!active;
+      el('existing').hidden=!active;el('setup').hidden=active;el('recovery').hidden=!active;el('disable').hidden=!active||requireFactor;
     }
     async function load(){
       const epoch=generation;

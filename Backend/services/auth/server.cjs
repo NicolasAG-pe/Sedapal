@@ -171,7 +171,7 @@ function createService({ pool, env = process.env, hooks = {} }) {
     }
 
     // ================== RUTAS PÚBLICAS DE AUTH ==================
-    registerSupplyLogin(app, { pool, ownership, limit: limiteLogin,
+    registerSupplyLogin(app, { pool, ownership, limit: limiteLogin, adminLimit: limitadorGenerico(10, 15),
         verifyPassword: verificarClave, twoFactor: dosFactores, session: respuestaSesion });
     registerSupplyAdmin(app, { pool, ownership, authorize: requiereAdmin, limit: limitadorGenerico(60, 15),
         closeSockets: id => cerrarSocketsUsuario(id, 'titularidad') });

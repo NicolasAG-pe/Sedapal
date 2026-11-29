@@ -110,6 +110,7 @@ services:
       - ./Base-de-Datos/migrations/011_recuperacion_clave.sql:/docker-entrypoint-initdb.d/11-recuperacion.sql:ro
       - ./Base-de-Datos/migrations/012_notificaciones_push.sql:/docker-entrypoint-initdb.d/12-notificaciones.sql:ro
       - ./Base-de-Datos/migrations/016_padron_titularidad.sql:/docker-entrypoint-initdb.d/16-titularidad.sql:ro
+      - ./Base-de-Datos/migrations/017_acceso_administrativo.sql:/docker-entrypoint-initdb.d/17-acceso-admin.sql:ro
 
     healthcheck:
       test:

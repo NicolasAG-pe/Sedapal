@@ -19,7 +19,7 @@ gh pr create --repo NicolasAG-pe/Sedapal --base main --head feature/titularidad 
   --title 'Hidro-Mejora 1.3.0' --body-file /ruta/privada/resumen-pr.md
 ```
 
-Incluye en el resumen el commit, las pruebas, el resultado de SonarQube y la coordinación de la migración 016. Antes del push comprueba los controles de Vercel de ambas raíces y que los despliegues de Render sigan en modo manual. Los workflows de la rama y del PR ejecutan primero Node 22 y luego integración sintética en PostgreSQL 18.
+Incluye en el resumen el commit, las pruebas, el resultado de SonarQube y la coordinación de la migración 016 y el [acceso administrativo 017](ACCESO-ADMIN.md). Antes del push comprueba los controles de Vercel de ambas raíces y que los despliegues de Render sigan en modo manual. Los workflows de la rama y del PR ejecutan primero Node 22 y luego integración sintética en PostgreSQL 18.
 
 ## 2. Comprobar CI y actualizar main
 
@@ -31,7 +31,7 @@ gh pr checks "$PR" --repo "$REPO" --watch --fail-fast
 gh pr view "$PR" --repo "$REPO" --json mergeStateStatus,reviewDecision,headRefOid
 ```
 
-Exige ambos jobs verdes, revisión aprobada conforme a las reglas de la rama y SonarQube aprobado para el SHA de la candidata. La APK 1.3.0 usa la API HTTPS oficial y necesita el registro y login con DNI. Coordina la migración 016, el padrón de cuentas existentes, los clientes y la ventana de despliegue siguiendo [Titularidad](TITULARIDAD.md). Si todavía falta validar esa transición, la APK oficial queda en la carpeta local.
+Exige ambos jobs verdes, revisión aprobada conforme a las reglas de la rama y SonarQube aprobado para el SHA de la candidata. La APK 1.3.0 usa la API HTTPS oficial y necesita el registro y login con DNI. Coordina la migración 016 y el [acceso administrativo 017](ACCESO-ADMIN.md), el padrón de cuentas existentes, los clientes y la ventana de despliegue siguiendo [Titularidad](TITULARIDAD.md). Si todavía falta validar esa transición, la APK oficial queda en la carpeta local.
 
 Tras autorización para integrar, conserva la ascendencia con un merge por PR. Comprueba que el árbol integrado coincide con el artefacto analizado antes de etiquetar. Si difiere, repite las verificaciones sobre `main` y genera los artefactos desde ese árbol.
 

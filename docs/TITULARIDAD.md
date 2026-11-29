@@ -8,7 +8,8 @@ La migración `016_padron_titularidad.sql` incorpora un padrón independiente. L
 |---|---|
 | `POST /api/auth/otp/register` | `solicitud_id` UUID v4, `numero_suministro`, `dni`, `correo`, `password`, `password_confirmacion`. Mantiene `X-Hidro-Auth-Contract: otp-outbox-v1`. Un par inválido, suministro ocupado o contacto no autorizado devuelve 409 genérico. |
 | `POST /api/auth/verify-email` | `registro_id` y OTP de seis dígitos. Vincula la cuenta y emite la sesión existente. Estado, reenvío y límites conservan el contrato de la outbox. |
-| `POST /api/auth/login` | Suministro, DNI y contraseña para usuarios. El panel usa las credenciales administrativas existentes y solicita el segundo factor cuando está activo. |
+| `POST /api/auth/login` | Suministro, DNI y contraseña para usuarios. Solo admite clientes. |
+| `POST /api/auth/admin/login` | Código administrativo y contraseña. Devuelve un desafío obligatorio para completar el segundo factor. |
 | `POST /api/auth/password-recovery/request` | Usuario con `solicitud_id`, suministro y DNI. El correo verificado se resuelve internamente. El panel envía `tipo: "admin"` con correo y UUID para la recuperación administrativa. |
 | `POST /api/auth/password-recovery/verify` y `complete` | Código de ocho dígitos y 2FA si corresponde, seguidos de permiso de uso único y nueva contraseña confirmada. PostgreSQL invalida los JWT anteriores al cambiar la contraseña. |
 | `GET/POST /api/admin/padron`, `PATCH /api/admin/padron/:suministro`, `GET /api/admin/padron/:suministro/auditoria` | Búsqueda, paginación, alta, actualización y auditoría. Al desvincular se bloquea el suministro y se revoca el acceso de la cuenta. El alta y los cambios requieren 2FA administrativo. |
@@ -38,7 +39,7 @@ En otra terminal, comprueba `curl -fsS http://127.0.0.1:8893/api/health` y `curl
 
 ### Actualizar una instalación existente
 
-Aplica este procedimiento solo tras autorización del destino. El reinicio de demostración queda excluido del procedimiento. Haz y restaura primero un respaldo del destino en un entorno autorizado. Revisa las migraciones existentes, especialmente 006, 007, 011 y 013, y ejecuta 016 con el rol migrador durante la ventana acordada.
+Aplica este procedimiento solo tras autorización del destino. El reinicio de demostración queda excluido del procedimiento. Haz y restaura primero un respaldo del destino en un entorno autorizado. Revisa las migraciones existentes, especialmente 006, 007, 011 y 013, y ejecuta 016 y la [migración de acceso administrativo](ACCESO-ADMIN.md) con el rol migrador durante la ventana acordada.
 
 ```bash
 psql --dbname=service=hidro_migracion -v ON_ERROR_STOP=1 \

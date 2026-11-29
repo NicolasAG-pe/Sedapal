@@ -459,7 +459,7 @@ function requiereAdmin(req, res, next){
 // AUTENTICACIÓN DE USUARIO POR SUMINISTRO
 // ==========================================
 
-registerSupplyLogin(app, { pool, ownership, limit: limiteLogin,
+registerSupplyLogin(app, { pool, ownership, limit: limiteLogin, adminLimit: limitadorGenerico(10, 15),
     verifyPassword: verificarClave, twoFactor: dosFactores, session: respuestaSesion });
 registerSupplyAdmin(app, { pool, ownership, authorize: requiereAdmin, limit: limitadorGenerico(60, 15),
     closeSockets: id => desconectarSocketsDeUsuario(id, 'titularidad') });

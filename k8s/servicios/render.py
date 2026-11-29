@@ -16,7 +16,7 @@ WORKERS = ("email-worker", "recovery-worker", "push-worker")
 MIGRATIONS = (
     "003_verificacion_correo", "006_correo_outbox", "007_usuario_2fa",
     "011_recuperacion_clave", "012_notificaciones_push", "013_seguimiento_incidencias",
-    "015_contratos_microservicios", "016_padron_titularidad",
+    "015_contratos_microservicios", "016_padron_titularidad", "017_acceso_administrativo",
 )
 SENSITIVE = re.compile(r"(PASSWORD|SECRET|_KEY$|DATABASE_URL)")
 

@@ -17,6 +17,7 @@ const { Pool } = requireBackend('pg');
 const WebSocket = requireBackend('ws');
 const root = path.resolve(__dirname, '../..');
 const password = 'FixtureAdmin123';
+const { adminAccess } = require('../../Backend/test/admin-access-fixture.cjs');
 const adminSupply = '900000001', userSupply = '900000002';
 const report = { database: 'hm_admin_test', checks: [], endpoints: {}, browserErrors: [], assetFailures: [] };
 function record(method, endpoint, status) {
@@ -142,6 +143,7 @@ async function browser(executable) {
     assert.equal(Number((await pool.query("SELECT count(*) FROM information_schema.tables WHERE table_schema='public'")).rows[0].count), 0, 'La base de pruebas debe estar vacía. No tocar bases existentes.');
     await pool.query(fs.readFileSync(path.join(root, 'Base-de-Datos/init.sql'), 'utf8'));
     await pool.query(fs.readFileSync(path.join(root, 'Base-de-Datos/migrations/016_padron_titularidad.sql'), 'utf8'));
+    await pool.query(fs.readFileSync(path.join(root, 'Base-de-Datos/migrations/017_acceso_administrativo.sql'), 'utf8'));
     ok('PostgreSQL aislado: esquema original en una base nueva y vacía');
 
     const probe = http.createServer(); await new Promise(resolve => probe.listen(0, '127.0.0.1', resolve));
@@ -197,8 +199,13 @@ async function browser(executable) {
       const message = fs.readFileSync(mailbox,'utf8').trim().split('\n').map(JSON.parse).filter(m=>m.correo===email).at(-1);
       await request('POST', '/api/auth/verify-email', null, {registro_id:pending.registro_id,codigo:message.codigo}, 201);
     }
-    await pool.query("UPDATE usuarios SET rol='admin' WHERE correo='admin@fixture.invalid'");
-    let admin = await request('POST', '/api/auth/login', null, { numero_suministro: adminSupply, password }, 200);
+    const { rows: [operator] } = await pool.query("SELECT id_usuario FROM usuarios WHERE correo='admin@fixture.invalid'");
+    const access = await adminAccess(pool, operator.id_usuario, { TOTP_ENCRYPTION_KEY: totpKey });
+    async function apiAdminLogin() {
+      const challenge = await request('POST', '/api/auth/admin/login', null, { codigo_admin: access.codigo_admin, password }, 202);
+      return request('POST', '/api/auth/2fa/login', null, { desafio: challenge.desafio, codigo: access.codes.shift() }, 200);
+    }
+    const admin = await apiAdminLogin();
     const user = await request('POST', '/api/auth/login', null, { numero_suministro: userSupply, dni: dniFor(userSupply), password }, 200);
     const jwt=requireBackend('jsonwebtoken');
     const claims=jwt.decode(user.token);delete claims.iat;delete claims.exp;
@@ -235,18 +242,53 @@ async function browser(executable) {
     await pause(100);
     assert.equal(await chrome.evaluate('document.getElementById("admin-content").children.length'), 0);
     const before = chrome.requests.length;
-    async function login(supply) {
-      await chrome.fill('#admin-supply', supply); await chrome.fill('#admin-password', password); await chrome.submit('#admin-login-form');
+    async function login(code, complete = true) {
+      await chrome.fill('#admin-code', code); await chrome.fill('#admin-password', password); await chrome.submit('#admin-login-form');
+      if (!complete) return;
+      await wait(() => chrome.evaluate('!document.getElementById("two-factor-login").hidden'), 'desafío obligatorio');
+      assert.equal(await chrome.evaluate('document.getElementById("admin-panel").hidden'), true);
+      await chrome.fill('#two-factor-login-code', access.codes.shift()); await chrome.submit('#two-factor-login');
     }
-    await login(userSupply);
+    await login('a'.repeat(24), false);
     await wait(() => chrome.evaluate('!document.getElementById("admin-login-error").hidden'), 'rechazo usuario normal');
     assert.equal(chrome.requests.slice(before).filter(item => item.url.includes('/api/admin/')).length, 0);
     assert.equal(await chrome.evaluate('sessionStorage.getItem("hm_admin_token")'), null);
     ok('Login normal rechazado sin consultas administrativas; hash sin sesión bloqueado');
-    await login(adminSupply);
+    await login(access.codigo_admin);
     await wait(() => chrome.evaluate('!document.getElementById("admin-panel").hidden && document.getElementById("adm-dash-usu").textContent==="2"'), 'resumen administrativo');
     await wait(() => chrome.evaluate('__sockets.filter(s=>s.connected).length===1'), 'Socket.IO');
     ok('Login admin y resumen: validación de rol y JWT contra PostgreSQL antes de mostrar datos');
+    if (process.env.HIDRO_E2E_ACCESO === '1') {
+      await chrome.click('#admin-nav [data-sec=admin-cuenta]');
+      await wait(() => chrome.evaluate('!document.getElementById("two-factor-open").disabled'), 'factor del administrador');
+      await chrome.click('#two-factor-open');
+      assert.equal(await chrome.evaluate('document.getElementById("two-factor-disable").hidden'), true);
+      await chrome.goto(origin + '/cliente/index.html');
+      const scenarios = [null, '', '   ', undefined, '  Referencia válida  '];
+      const incidents = scenarios.map((referencia, index) => ({ id_incidencia: 80 + index, tipo: 'Fuga de agua',
+        descripcion: 'Incidencia sintética', estado: 'Registrada', fecha_registro: '2026-11-29T10:00:00Z', referencia }));
+      await chrome.evaluate(`(() => {
+        const original = window.fetch;
+        window.fetch = (url, options) => String(url).endsWith('/api/me/incidencias')
+          ? Promise.resolve(Response.json({ incidencias: ${JSON.stringify(incidents)} }))
+          : original(url, options);
+      })()`);
+      await chrome.fill('#suministro', userSupply);
+      await chrome.fill('#login-dni', dniFor(userSupply));
+      await chrome.fill('#password', password);
+      await chrome.submit('#login-form');
+      await wait(() => chrome.evaluate('document.getElementById("view-dashboard").classList.contains("active")'), 'sesión cliente');
+      await chrome.click('[data-open-section="incidencias"]');
+      await wait(() => chrome.evaluate('document.querySelectorAll("#inc-list .inc-meta").length === 5'), 'cinco incidencias');
+      const references = await chrome.evaluate('Array.from(document.querySelectorAll("#inc-list .inc-meta"), item => item.textContent)');
+      assert.equal(references.filter(value => value.includes('Sin referencia registrada')).length, 4);
+      assert.equal(references.filter(value => value.includes('Referencia válida')).length, 1);
+      assert.doesNotMatch(references.join(' '), /\b(?:null|undefined)\b/);
+      assert.deepEqual(report.browserErrors, []);
+      ok('Chromium: acceso Admin con 2FA, login cliente y referencias ausentes o válidas');
+      return;
+    }
+
     await require('./visual-checks.cjs').matrix(chrome,output,'admin-dashboard','admin');
 
     async function nav(name, selector) {
@@ -373,60 +415,10 @@ async function browser(executable) {
     await wait(() => chrome.evaluate('!document.getElementById("two-factor-open").disabled'), 'configuración 2FA disponible');
     await chrome.click('#two-factor-open');
     assert.equal(await chrome.evaluate('document.getElementById("admin-security-dialog").matches(":modal")'), true);
-    await chrome.fill('#two-factor-password', 'Clave incorrecta de prueba');
-    await chrome.submit('#two-factor-manage');
-    await wait(() => chrome.evaluate('document.getElementById("two-factor-settings-error").textContent.length > 0'), 'contraseña incorrecta dentro del cuadro');
-    await chrome.fill('#two-factor-password', password);
-    await chrome.submit('#two-factor-manage');
-    await wait(() => chrome.evaluate('document.getElementById("two-factor-qr").naturalWidth>0'), 'QR privado visible');
-    const pendingFactor = await dbValue('SELECT pendiente_secreto FROM usuario_2fa WHERE id_usuario=$1',[admin.usuario.id_usuario]);
-    const {crearCifradoTotp} = require('../../Backend/totp-crypto');
-    const {TOTP, Secret} = requireBackend('otpauth');
-    const secret = crearCifradoTotp({TOTP_ENCRYPTION_KEY:totpKey}).decrypt(pendingFactor.pendiente_secreto,admin.usuario.id_usuario);
-    await chrome.fill('#two-factor-confirm-code', new TOTP({secret:Secret.fromBase32(secret)}).generate());
-    await chrome.submit('#two-factor-confirm');
-    await wait(() => chrome.evaluate('document.getElementById("admin-security-dialog").open && !document.getElementById("two-factor-codes").hidden && !document.getElementById("two-factor-controls").hasAttribute("aria-busy")'), 'códigos visibles después de rotar sesión');
-    assert.equal((await dbValue('SELECT activo FROM usuario_2fa WHERE id_usuario=$1',[admin.usuario.id_usuario])).activo,true);
-    const oneTimeRecovery = await chrome.evaluate('document.getElementById("two-factor-codes-list").textContent.split(String.fromCharCode(10))[0]');
-    await pressEscape();
-    await wait(() => chrome.evaluate('document.getElementById("admin-discard-dialog").open'), 'protección de los códigos de recuperación');
-    await chrome.click('#admin-discard-changes');
-    assert.equal(await chrome.evaluate('document.getElementById("two-factor-codes-list").textContent'), '');
-    assert.equal(await chrome.evaluate('document.getElementById("two-factor-qr").hasAttribute("src")'), false);
-    // Un GET que coincidió con el cambio puede llegar con el JWT recién revocado.
-    await chrome.evaluate(`(() => {
-      const original = window.fetch;
-      let release, lateProfile;
-      const gate = new Promise(resolve => { release = resolve; });
-      window.fetch = async (url, options) => {
-        if (String(url).endsWith('/api/me/perfil') && !lateProfile) {
-          lateProfile = gate.then(async () => {
-            const response = await original(url, options);
-            window.__oldProfileStatus = response.status;
-            return response;
-          });
-          return lateProfile;
-        }
-        if (String(url).endsWith('/api/auth/2fa/disable')) {
-          const response = await original(url, options);
-          window.fetch = original;
-          release();
-          await lateProfile;
-          await new Promise(resolve => setTimeout(resolve, 40));
-          return response;
-        }
-        return original(url, options);
-      };
-      document.querySelector('#admin-nav [data-sec="admin-cuenta"]').click();
-    })()`);
-    await chrome.click('#two-factor-open');
-    await chrome.fill('#two-factor-password', password);
-    await chrome.fill('#two-factor-existing-code', oneTimeRecovery);
-    await chrome.click('#two-factor-disable');
-    await wait(() => chrome.evaluate('document.getElementById("two-factor-status").textContent.startsWith("Desactivada") && !document.getElementById("two-factor-controls").hasAttribute("aria-busy")'), 'desactivar 2FA en fixture');
-    assert.equal(await chrome.evaluate('window.__oldProfileStatus'), 401);
+    assert.equal(await chrome.evaluate('document.getElementById("two-factor-disable").hidden'), true);
+    assert.equal(await chrome.evaluate('document.getElementById("two-factor-status").textContent.startsWith("Activada")'), true);
     await chrome.click('#two-factor-close');
-    ok('2FA de Admin: error visible, QR, activación, rotación de sesión, protección de códigos y desactivación');
+    ok('2FA obligatorio en Admin: el panel mantiene el factor y oculta desactivación');
 
     const socketsBeforeLogout = await chrome.evaluate('__sockets.length');
     // Respuesta ya iniciada, pero entregada al código tras cerrar sesión.
@@ -440,14 +432,13 @@ async function browser(executable) {
     await chrome.evaluate('location.hash="admin-usuarios"'); await pause(100);
     assert.equal(await chrome.evaluate('document.getElementById("admin-content").children.length'), 0);
     ok('Logout elimina datos, formularios, fotos, sesión y socket; una respuesta tardía no repuebla el DOM');
-    await login(adminSupply);
+    await login(access.codigo_admin);
     await wait(() => chrome.evaluate('!document.getElementById("admin-panel").hidden'), 'segundo login');
     await wait(() => chrome.evaluate('__sockets.filter(s=>s.connected).length===1'), 'socket segundo login');
     assert.equal(await chrome.evaluate('__sockets.length'), socketsBeforeLogout + 1);
     await chrome.click('#admin-logout');
     ok('Segundo login crea una conexión nueva y no conserva conexiones anteriores');
 
-    admin = await request('POST', '/api/auth/login', null, {numero_suministro:adminSupply, password}, 200);
     await require('./client-checks.cjs')({ chrome, origin, output, pool, request, admin, user, password,
       adminSupply, userSupply, supplyId, png, wait, pause, ok, expiredToken, mailbox });
 

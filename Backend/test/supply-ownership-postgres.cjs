@@ -4,12 +4,12 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const http = require('node:http');
 const { test } = require('node:test');
-const OTPAuth = require('otpauth');
+const jwt = require('jsonwebtoken');
+const { adminAccess } = require('./admin-access-fixture.cjs');
 const { nuevaBase, sql } = require('./email-schema.cjs');
 const { fixtureEnv, authorizeSupply, dniFor } = require('./supply-ownership-fixture.cjs');
 const { crearProcesadorOutbox } = require('../email-outbox');
 const { createRecoveryWorker } = require('../password-recovery-worker');
-const { crearCifradoTotp } = require('../totp-crypto');
 const { createSupplyOwnership } = require('../supply-ownership');
 
 const key = () => crypto.randomBytes(32).toString('base64');
@@ -26,7 +26,7 @@ for (const target of ['monolito', 'auth']) test('Padrón, OTP, sesión, recupera
     const { pool, connection } = await nuevaBase('titularidad');
     t.after(async () => pool.end());
     await pool.query(sql('init.sql'));
-    for (const migration of ['011_recuperacion_clave.sql', '016_padron_titularidad.sql', '016_padron_titularidad.sql']) {
+    for (const migration of ['011_recuperacion_clave.sql', '016_padron_titularidad.sql', '016_padron_titularidad.sql', '017_acceso_administrativo.sql']) {
         await pool.query(sql('migrations/' + migration));
     }
     const env = { ...fixture, DATABASE_URL: '', DB_HOST: connection.host, DB_PORT: String(connection.port),
@@ -148,30 +148,42 @@ for (const target of ['monolito', 'auth']) test('Padrón, OTP, sesión, recupera
     const { rows: [admin] } = await pool.query(`WITH u AS (
         INSERT INTO usuarios(correo,rol,clave_hash) VALUES('admin-demo@example.invalid','admin',$1) RETURNING id_usuario
         ) INSERT INTO suministros(numero_suministro,id_usuario) SELECT '988888888',id_usuario FROM u RETURNING id_usuario`, [adminHash]);
-    const adminAccess = { numero_suministro: '988888888', password };
-    const adminToken = (await request('auth/login', 200, adminAccess)).data.token;
-    const list = await request('admin/padron?suministro=' + supply, 200, null, adminToken);
+    await request('auth/login', 401, { numero_suministro: '988888888', password });
+    await request('auth/admin/login', 401, { codigo_admin: supply, password });
+    const fakeCode = 'aaaaaaaaaaaaaaaaaaaaaaaa';
+    await assert.rejects(pool.query('UPDATE usuarios SET codigo_admin_hash=decode($1, $2) WHERE id_usuario=$3',
+        [fakeCode.repeat(3).slice(0,64), 'hex', verified.usuario.id_usuario]), { code: '23514' });
+    const oldJwt = jwt.sign({ id_usuario: admin.id_usuario, rol: 'admin', token_use: 'access', mfa_version: 0, amr: ['pwd'] }, env.AUTH_TOKEN_SECRET);
+    await request('admin/padron', 401, null, oldJwt);
+    const digest = crypto.createHash('sha256').update(fakeCode).digest();
+    await pool.query('UPDATE usuarios SET codigo_admin_hash=$1 WHERE id_usuario=$2', [digest, admin.id_usuario]);
+    await request('auth/admin/login', 401, { codigo_admin: fakeCode, password });
+    const access = await adminAccess(pool, admin.id_usuario, env);
+    const credentials = { codigo_admin: access.codigo_admin.toUpperCase(), password };
+    await pool.query('UPDATE suministros SET id_usuario=NULL WHERE id_usuario=$1', [admin.id_usuario]);
+    await request('auth/admin/login', 401, { ...credentials, password: 'NoCoincide1' });
+    await request('auth/admin/login', 401, { codigo_admin: fakeCode, password });
+    const { data: challenge } = await request('auth/admin/login', 202, credentials);
+    assert.equal(challenge.token, undefined);
+    assert.equal(challenge.rol, 'admin');
+    await request('admin/padron', 401, null, challenge.desafio);
+    const firstCode = access.codes.shift();
+    const { data: strong } = await request('auth/2fa/login', 200, { desafio: challenge.desafio, codigo: firstCode });
+    assert.equal(strong.usuario.rol, 'admin');
+    assert.equal(strong.suministro.numero_suministro, null);
+    await request('auth/2fa/login', 401, { desafio: challenge.desafio, codigo: firstCode });
+    const protectedToken = strong.token;
+    await request('auth/2fa/disable', 403, { password, codigo: access.codes.shift() }, protectedToken);
+    const list = await request('admin/padron?suministro=' + supply, 200, null, protectedToken);
     assert.equal(list.data.items[0].dni_mascarado, '••••••••');
     assert.equal(list.data.items[0].registrado, true);
     assert.ok(!JSON.stringify(list.data).includes(JSON.stringify(dni)));
     const editPath = 'admin/padron/' + supply;
-    await request(editPath, 428, { titular: 'Titular modificado' }, adminToken, 'PATCH');
     const another = '987100125';
     const anotherDni = '33445566';
     const holder = { numero_suministro: another, titular: 'Eva Prado',
         distrito: 'Ate', zona: 'Sector de prueba', dni: anotherDni };
     const newAccount = { numero_suministro: another, dni: anotherDni, correo: 'autorizado2@example.invalid' };
-    await request('admin/padron', 428, holder, adminToken);
-    await request('auth/2fa/setup', 200, { password }, adminToken);
-    const { rows: [mfa] } = await pool.query('SELECT pendiente_secreto FROM usuario_2fa WHERE id_usuario=$1', [admin.id_usuario]);
-    const totpSecret = crearCifradoTotp(env).decrypt(mfa.pendiente_secreto, admin.id_usuario);
-    const totp = new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(totpSecret) });
-    const { data: enrolled } = await request('auth/2fa/confirm', 200, { codigo: totp.generate() }, adminToken);
-    const { data: challenge } = await request('auth/login', 202, adminAccess);
-    assert.equal(challenge.token, undefined);
-    const { data: strong } = await request('auth/2fa/login', 200,
-        { desafio: challenge.desafio, codigo: enrolled.codigos_recuperacion[0] });
-    const protectedToken = strong.token;
     await request(editPath, 200, { titular: 'Titular corregido' }, protectedToken, 'PATCH');
     await request(editPath, 409, { dni: '00000001' }, protectedToken, 'PATCH');
     await request('admin/padron', 201, { ...holder, contacto_autorizado: newAccount.correo }, protectedToken);

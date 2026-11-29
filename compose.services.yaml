@@ -71,7 +71,7 @@ services:
       - -ec
       - |
         psql -v ON_ERROR_STOP=1 -h db -U hm_fixture -d hm_micro_lab -f /sql/lab/microservices-roles.sql
-        for migration in 003_verificacion_correo 006_correo_outbox 007_usuario_2fa 011_recuperacion_clave 012_notificaciones_push 013_seguimiento_incidencias 015_contratos_microservicios 016_padron_titularidad; do
+        for migration in 003_verificacion_correo 006_correo_outbox 007_usuario_2fa 011_recuperacion_clave 012_notificaciones_push 013_seguimiento_incidencias 015_contratos_microservicios 016_padron_titularidad 017_acceso_administrativo; do
           psql -v ON_ERROR_STOP=1 -h db -U hm_fixture -d hm_micro_lab -f /sql/migrations/$$migration.sql
         done
   auth:
