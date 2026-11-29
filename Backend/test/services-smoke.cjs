@@ -167,10 +167,13 @@ async function main() {
     const dni = String(randomInt(10000000, 100000000));
     fixture('auth', 'padron', { supply, dni });
     const adminSupply = String(randomInt(800000000, 899999999));
-    fixture('auth', 'admin', { supply: adminSupply, password });
+    const access = fixture('auth', 'admin', { supply: adminSupply, password });
     const login = (number, pwd, panel = false) => request('/api/auth/login', 200, { method: 'POST',
         data: { numero_suministro: number, dni, password: pwd }, panel });
-    const admin = await login(adminSupply, password, true);
+    const challenge = await request('/api/auth/admin/login', 202, { method: 'POST',
+        panel: true, data: { codigo_admin: access.code, password } });
+    const admin = await request('/api/auth/2fa/login', 200, { method: 'POST',
+        panel: true, data: { desafio: challenge.desafio, codigo: access.totp } });
     const registration = { correo, numero_suministro: supply, dni, password, password_confirmacion: password };
     await request('/api/auth/otp/register', 409, { method: 'POST',
         data: { ...registration, solicitud_id: randomUUID(), dni: '00000000' } });

@@ -1676,13 +1676,14 @@
     },
     {
       "path": "Backend/test/services-fixture.cjs",
-      "sha256": "22c0d123491c80149ac9a05de285daef81f3dd67b471ff5cd30d8c612ca545ba",
+      "sha256": "9495da156199a31a1d2f047b453970016825c306037f87f3dd18ac9674c1f491",
       "type": "helper",
       "group": null,
       "nodeTest": false,
       "requirements": [
         "Node22",
-        "pg"
+        "pg",
+        "otpauth"
       ],
       "dependencies": [
         "node:assert/strict",
@@ -1690,7 +1691,9 @@
         "pg",
         "../outbox-crypto",
         "../password-recovery-crypto",
-        "../supply-ownership"
+        "../supply-ownership",
+        "../totp-crypto",
+        "otpauth"
       ],
       "environmentNames": [],
       "legacyNpm": [],
@@ -1725,7 +1728,7 @@
     },
     {
       "path": "Backend/test/services-smoke.cjs",
-      "sha256": "5cbb8dfc64632512a911a103101f5374a24c840abf4f96ed27f547b2596c342a",
+      "sha256": "7449caa8cf9bcac98f08fda62d499869079da78a314983832d9bb6ae2400ac84",
       "type": "integracion",
       "group": null,
       "nodeTest": false,
