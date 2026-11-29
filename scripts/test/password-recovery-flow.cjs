@@ -113,51 +113,9 @@ test(
               201,
             )
           ).data;
-        let factor = "", loginFactor = "";
-        if (admin) {
-          await ctx.db.query(
-            "UPDATE usuarios SET rol='admin' WHERE id_usuario=$1",
-            [d.usuario.id_usuario],
-          );
-          let token = (
-            await ctx.request(
-              "login",
-              { numero_suministro: a.numero_suministro, password: a.password },
-              200,
-            )
-          ).data.token;
-          const post = async (p, b) => {
-            const r = await fetch(ctx.base + p, {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                Authorization: "Bearer " + token,
-              },
-              body: JSON.stringify(b),
-            });
-            assert.equal(r.status, 200);
-            return r.json();
-          };
-          await post("/api/auth/2fa/setup", { password: a.password });
-          const row = (
-            await ctx.db.query(
-              "SELECT pendiente_secreto FROM usuario_2fa WHERE id_usuario=$1",
-              [d.usuario.id_usuario],
-            )
-          ).rows[0];
-          const secret = require("../../Backend/totp-crypto")
-            .crearCifradoTotp(process.env)
-            .decrypt(row.pendiente_secreto, d.usuario.id_usuario);
-          const OTPAuth = require("../../Backend/node_modules/otpauth");
-          const data = await post("/api/auth/2fa/confirm", {
-            codigo: new OTPAuth.TOTP({
-              secret: OTPAuth.Secret.fromBase32(secret),
-            }).generate(),
-          });
-          factor = data.codigos_recuperacion[0];
-          loginFactor = data.codigos_recuperacion[1];
-        }
-        return { ...a, factor, loginFactor };
+        if (!admin) return a;
+        const access = await require('../../Backend/test/admin-access-fixture.cjs').adminAccess(ctx.db, d.usuario.id_usuario);
+        return { ...a, codigo_admin: access.codigo_admin, factor: access.codes[0], loginFactor: access.codes[1] };
       }
       const a = await account(),
         adm = await account(true);
@@ -293,25 +251,13 @@ test(
             .getAttribute("data-result"),
           "success",
         );
-        await ctx.request(
-          "login",
-          {
-            numero_suministro: account.numero_suministro,
-            password: account.password,
-          },
-          401,
-        );
-        const login = await ctx.request(
-          "login",
-          {
-            numero_suministro: account.numero_suministro,
-            password: "NuevaFixture987",
-          },
-          isAdmin ? 202 : 200,
-        );
+        const route = isAdmin ? 'admin/login' : 'login';
+        const loginIdentity = isAdmin ? { codigo_admin: account.codigo_admin } : { numero_suministro: account.numero_suministro };
+        await ctx.request(route, { ...loginIdentity, password: account.password }, 401);
+        const login = await ctx.request(route, { ...loginIdentity, password: "NuevaFixture987" }, isAdmin ? 202 : 200);
         if (isAdmin) {
           assert.equal(login.data.estado, "segundo_factor");
-          await p.locator("#admin-supply").fill(account.numero_suministro);
+          await p.locator("#admin-code").fill(account.codigo_admin);
           await p.locator("#admin-password").fill("NuevaFixture987");
           await p.locator("#admin-login-submit").click();
           await p.locator("#two-factor-login-code").fill(account.loginFactor);

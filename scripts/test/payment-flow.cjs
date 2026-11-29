@@ -15,7 +15,7 @@ before(async()=>{
  ctx=await iniciar({schemaSql});
  for(let i=0;i<2;i++){
   const a=ctx.registro(8000+i),pending=(await ctx.request('register',a,202)).data,verified=(await ctx.request('verify-email',ctx.verificar(pending.registro_id,ctx.codigo(a.correo)),201)).data;
-  if(i===1)await ctx.db.query("UPDATE usuarios SET rol='admin' WHERE id_usuario=$1",[verified.usuario.id_usuario]);
+  if(i===1)Object.assign(a, await require('../../Backend/test/admin-access-fixture.cjs').adminAccess(ctx.db, verified.usuario.id_usuario));
   const s=(await ctx.db.query('SELECT * FROM suministros WHERE id_usuario=$1',[verified.usuario.id_usuario])).rows[0];accounts.push({...a,...s});
  }
  for(const type of ['android','admin']){runtimes[type]=fs.mkdtempSync(path.join(out,type+'-'));buildWeb(type,{API_BASE_URL:api},runtimes[type]);}
@@ -40,7 +40,8 @@ async function fixture(t,admin=false,{holdReceipts=false}={}){
   await route.fulfill({status:r.status,headers:{'Content-Type':r.headers.get('content-type')||'application/json','Access-Control-Allow-Origin':origin},body});
  });
  t.after(async()=>{await c.close();assert.deepEqual(errors,[]);});await page.goto(origin);
- const a=accounts[admin?1:0];await page.locator(admin?'#admin-supply':'#suministro').fill(a.numero_suministro);if(!admin)await page.locator('#login-dni').fill(a.dni);await page.locator(admin?'#admin-password':'#password').fill(a.password);await page.locator(admin?'#admin-login-submit':'#btn-login').click();
+ const a=accounts[admin?1:0];await page.locator(admin?'#admin-code':'#suministro').fill(admin?a.codigo_admin:a.numero_suministro);if(!admin)await page.locator('#login-dni').fill(a.dni);await page.locator(admin?'#admin-password':'#password').fill(a.password);await page.locator(admin?'#admin-login-submit':'#btn-login').click();
+ if(admin){await page.locator('#two-factor-login-code').fill(a.codes.shift());await page.locator('#two-factor-login button[type=submit]').click();}
  await page.waitForFunction(a=>a?!document.getElementById('admin-panel').hidden:document.getElementById('view-dashboard').classList.contains('active'),admin);
  if(!admin){await page.waitForTimeout(900);for(const sel of ['#spot-skip-mobile','#spot-skip'])if(await page.locator(sel).isVisible())await page.locator(sel).click();}
  return{page,calls,releaseReceipts,lose:()=>lose=true};

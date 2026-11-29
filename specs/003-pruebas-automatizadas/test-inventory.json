@@ -95,7 +95,9 @@
         "Backend/test/supply-ownership-postgres.cjs",
         "Backend/test/two-factor-admin.cjs",
         "Backend/test/yape-pilot.cjs",
-        "scripts/test/admin-e2e.cjs"
+        "scripts/test/admin-e2e.cjs",
+        "scripts/test/password-recovery-flow.cjs",
+        "scripts/test/payment-flow.cjs"
       ],
       "risk": "NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso"
     },
@@ -2951,7 +2953,7 @@
     },
     {
       "path": "scripts/test/incident-tracking-flow.cjs",
-      "sha256": "974c1a946c652c7be3cf8cc6920ce22e1a777176eab1e127bd4f4408a5adfe66",
+      "sha256": "a2bce376a56e29e14c5d1ba7a1aef19b0042793710020d77b08c0f002f77790a",
       "type": "E2E/navegador",
       "group": null,
       "nodeTest": true,
@@ -3018,15 +3020,14 @@
     },
     {
       "path": "scripts/test/password-recovery-flow.cjs",
-      "sha256": "38717aab1706bdbdba948911535e16748769e7fbb1b43b505dd7ae64a91ae553",
+      "sha256": "af70125981f1c900cf82d9b85bfa517d105605c791304631caa772439b61158f",
       "type": "E2E/navegador",
       "group": null,
       "nodeTest": true,
       "requirements": [
         "Node22",
         "PostgreSQL sintetico/fixture",
-        "Playwright/Chromium externo al lockfile",
-        "dependencias Backend instaladas (rutas literales)"
+        "Playwright/Chromium externo al lockfile"
       ],
       "dependencies": [
         "node:test",
@@ -3038,8 +3039,7 @@
         "../../Backend/test/email-api.cjs",
         "../../Backend/test/password-recovery-fixture.cjs",
         "../build-web",
-        "../../Backend/totp-crypto",
-        "../../Backend/node_modules/otpauth",
+        "../../Backend/test/admin-access-fixture.cjs",
         "./close-native-fixture.cjs"
       ],
       "environmentNames": [
@@ -3088,7 +3088,7 @@
     },
     {
       "path": "scripts/test/payment-flow.cjs",
-      "sha256": "09577b6a2eca427ca8c819dfa7a608b15b31a0ba8469116612b094c5661587d5",
+      "sha256": "b74c29e0ac7b22d1fe58b7c57811c6dae456e89aa2fbf33cf63410ffc54fb2f4",
       "type": "E2E/navegador",
       "group": null,
       "nodeTest": true,
@@ -3107,7 +3107,8 @@
         "../build-web",
         "../../Backend/test/email-api.cjs",
         "../../Backend/node_modules/pngjs",
-        "../../Backend/test/email-schema.cjs"
+        "../../Backend/test/email-schema.cjs",
+        "../../Backend/test/admin-access-fixture.cjs"
       ],
       "environmentNames": [
         "HIDRO_CHROMIUM_EXECUTABLE",
@@ -3716,7 +3717,9 @@
         "Backend/test/supply-ownership-postgres.cjs",
         "Backend/test/two-factor-admin.cjs",
         "Backend/test/yape-pilot.cjs",
-        "scripts/test/admin-e2e.cjs"
+        "scripts/test/admin-e2e.cjs",
+        "scripts/test/password-recovery-flow.cjs",
+        "scripts/test/payment-flow.cjs"
       ],
       "managedGroup": null
     },

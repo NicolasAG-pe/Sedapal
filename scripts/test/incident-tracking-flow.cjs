@@ -137,9 +137,11 @@ test(
         .evaluate((e) => e.click());
       await p.locator("#inc-list .inc-item").first().waitFor();
       await a.goto(url + "/admin/");
-      await a.locator("#admin-supply").fill(c.accounts.admin.numero_suministro);
+      await a.locator("#admin-code").fill(c.accounts.admin.codigo_admin);
       await a.locator("#admin-password").fill(c.accounts.admin.password);
       await a.locator("#admin-login-submit").click();
+      await a.locator("#two-factor-login-code").fill(c.accounts.admin.codes.shift());
+      await a.locator("#two-factor-login button[type=submit]").click();
       await a.locator("#admin-nav [data-sec=admin-incidencias]").click();
       await a.locator("#admin-inc-list tr").nth(1).waitFor();
       await until(
