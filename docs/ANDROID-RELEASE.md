@@ -1,6 +1,6 @@
 # APK release de Hidro-Mejora
 
-> Estado documental DOC-01 (2026-11-05): el fuente android/app/build.gradle declara **1.2.0 / versionCode 6**. Las menciones a1.0.0,1.1.0 y otras candidatas inferiores son antecedentes con alcance propio, no la versión actual del fuente ni confirmación de una publicación reciente. No se compiló, firmó ni publicó APK en este avance. [Pruebas actuales](TESTING.md) y [SDD](SDD-RPI.md).
+> Candidata local 1.3.0, versionCode 11. Las versiones citadas en las evidencias anteriores corresponden a sus respectivas compilaciones.
 
 
 Distribución directa por APK. No se genera AAB ni se publica en Google Play.

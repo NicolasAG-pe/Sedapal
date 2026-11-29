@@ -75,7 +75,7 @@ instantánea exportada consistente. Credenciales por stdin; sin argumentos
 secretos ni logs Docker que almacenen el dump.
 
 Archivo privado local:
-`/home/nico/.local/share/hidromejora/release-120/private/production-backup-K7VguX/production.dump`.
+el directorio privado de respaldos del operador.
 Directorio700 y archivos600. No subirlo, mostrar registros ni copiarlo a Git.
 Se restauró en un contenedor sin red ni puertos publicados y con volumen nuevo.
 Coinciden las 13 tablas, hashes de todas sus filas, columnas y secuencias.
@@ -96,7 +96,7 @@ fresco y verificado, o reconciliar explícitamente las escrituras posteriores.
 **Actualización 2026-10-28:** respaldo nuevo terminado a las20:25:41Z y restauración
 verificada a las20:27:50Z:13 tablas,435941 bytes, hashes de filas/columnas/secuencias
 coincidentes y cero factores activos. Archivo privado conservado en
-`/home/nico/.local/share/hidromejora/release-120/private/review-window-20261028T202523Z/production-backup-NfNEOZ/production.dump`.
+el directorio privado de la ventana de revisión.
 Solo lectura en Neon; restauración en otra base nueva sin red, sin tocar copias
 anteriores. El contenedor se devolvió a detenido y se conserva su volumen.
 Esto no congela las escrituras productivas posteriores ni valida owner/ACL de
@@ -185,7 +185,7 @@ esquema compatible; no usar downgrade ni desinstalación para volver atrás.
 
 - `pe.edu.hidromejora.app`, versionName1.2.0, versionCode6. Máximo oficial localizado:5.
 - Misma firma permanente, comparada con el fingerprint fijado y la APK1.1.2.
-- Ruta privada: `/home/nico/.local/share/hidromejora/release-120/worktree/artifacts/android/hidro-mejora-v1.2.0-release.apk`.
+- Artefacto histórico: `hidro-mejora-v1.2.0-release.apk`.
 - SHA-256: `4ba571a64e4449d997bba9e1b67e09886a6730dbcddc4386b88418176e163a0d`.
 - AVD Android15 independiente/offline: instalación sobre1.1.2 con install-r,
   sin uninstall, mismo UID/firstInstallTime y localStorage/tutorial conservados;

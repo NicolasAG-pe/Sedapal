@@ -39,7 +39,7 @@ del dump. PostgreSQL permaneció disponible para respaldo/migración.
 
 - Respaldo custom `hm-avance19-pre120-20261029T203445Z.dump`,42132bytes, modo0600.
 - SHA-256:`b031ee66a6590f62dbeadcba0a2df567d20b5894ab2890b47c2de238b5799181`.
-- Ubicación privada local:`/home/nico/.local/share/hidromejora/k8s-120/private-20261029T200933Z/`.
+- Evidencia conservada en el directorio privado del operador.
 - Listado de archivo comprobado y restauración con `pg_restore --exit-on-error`
   en un contenedor PostgreSQL18 independiente, sin red ni puertos,512MiB de límite.
   Ese contenedor y su volumen quedaron conservados y detenidos tras verificar.

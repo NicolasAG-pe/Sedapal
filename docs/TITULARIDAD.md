@@ -19,6 +19,23 @@ El padrón preparado para Software I conserva los diez pares del respaldo verifi
 
 La guía de [Ubuntu Server limpio](UBUNTU.md) explica cómo generar la configuración del servidor, construir las imágenes y crear una **base nueva de demostración**. La semilla funciona con pares nuevos o con la tabla privada transferida. El procedimiento de exposición utiliza correo y push simulados. La instalación real mantiene el proveedor de correo ya configurado.
 
+### Arrancar la base de demo existente
+
+Este perfil conserva la identidad del contenedor y del volumen. Desde la raíz del repositorio y con Node.js 22, indica el directorio que contiene los archivos privados entregados. `.env.feria` configura PostgreSQL y `.env.runtime` apunta a la base de demo en `127.0.0.1:55483`. Mantén ambos con permisos `0600`.
+
+```bash
+DEMO_PRIVADO=/ruta/privada/de/demo
+docker compose --env-file "$DEMO_PRIVADO/.env.feria" -f compose.demo.yaml config --quiet
+docker compose --env-file "$DEMO_PRIVADO/.env.feria" -f compose.demo.yaml up -d --no-recreate --wait db
+env -i PATH="$PATH" PORT=8893 HIDRO_API_BIND_HOST=127.0.0.1 \
+  PGOPTIONS=-cdefault_transaction_read_only=on \
+  EMAIL_WORKER_ENABLED=0 EMAIL_WORKER_SHARED_CONTAINER=0 \
+  PASSWORD_RECOVERY_WORKER_ENABLED=0 PUSH_WORKER_ENABLED=0 \
+  node --env-file="$DEMO_PRIVADO/.env.runtime" Backend/server.js
+```
+
+En otra terminal, comprueba `curl -fsS http://127.0.0.1:8893/api/health` y `curl -fsS http://127.0.0.1:8893/api/auth/capabilities`. El diagnóstico usa solo lectura y deja los workers desactivados. Para una demostración que cree cuentas con correo simulado, sigue la guía [Ubuntu Server](UBUNTU.md) y usa una base nueva de Compose. Si se autoriza el uso efectivo de la base y del correo ya configurado, arranca con `env -i PATH="$PATH" node --env-file="$DEMO_PRIVADO/.env.runtime" Backend/start.cjs` después de verificar los destinos y los puertos del archivo privado.
+
 ### Actualizar una instalación existente
 
 Aplica este procedimiento solo tras autorización del destino. El reinicio de demostración queda excluido del procedimiento. Haz y restaura primero un respaldo del destino en un entorno autorizado. Revisa las migraciones existentes, especialmente 006, 007, 011 y 013, y ejecuta 016 con el rol migrador durante la ventana acordada.
@@ -39,9 +56,7 @@ npm ci
 npm --prefix Backend ci
 npx playwright install chromium
 npm test
-HIDRO_TEST_ISOLATED_DB=1 HIDRO_EMAIL_TEST_DB_PORT=55483 npm run test:integration
-HIDRO_EMAIL_TEST_DB_PORT=55483 npm run test:password-recovery
-HIDRO_EMAIL_TEST_DB_PORT=55483 npm run test:password-recovery:e2e
+HIDRO_EMAIL_TEST_DB_PORT=55493 node --test Backend/test/supply-ownership-postgres.cjs
 ```
 
-El puerto de la integración requiere un PostgreSQL aislado con los datos de fixture del repositorio. La prueba de navegador admite `HIDRO_CHROMIUM_EXECUTABLE` para seleccionar un binario local. [Pruebas y requisitos](TESTING.md) · [Resultados de estabilización](ESTABILIZACION.md) · [SDD de titularidad](../specs/009-titularidad-suministros/spec.md).
+El puerto `55493` corresponde a un PostgreSQL 18 de pruebas en la interfaz loopback, con base `hm_email_test` y rol `hm_fixture` con permiso de crear bases. Consulta [Pruebas](TESTING.md) para aprovisionar el fixture. El test crea una base nueva por implementación. La prueba de navegador admite `HIDRO_CHROMIUM_EXECUTABLE` para seleccionar un binario local. [Pruebas y requisitos](TESTING.md) · [Resultados de estabilización](ESTABILIZACION.md) · [SDD de titularidad](../specs/009-titularidad-suministros/spec.md).

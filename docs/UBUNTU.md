@@ -4,7 +4,7 @@ La exposición es el jueves 3 de diciembre de 2026. Este procedimiento construye
 
 ## 1. Instalar las herramientas
 
-El ejemplo usa Ubuntu Server 24.04 LTS de 64 bits. Comprueba el espacio de `/var/lib/docker`, la memoria y que tienes acceso administrativo. Las imágenes, el nodo kind y los datos de PostgreSQL ocupan varios GB. [Instalación oficial de Docker en Ubuntu](https://docs.docker.com/engine/install/ubuntu/).
+El ejemplo usa Ubuntu Server 24.04 LTS de 64 bits. Comprueba el espacio de `/var/lib/docker`, la memoria y que tienes acceso administrativo. Las imágenes, el archivo de transferencia a kind y los datos de PostgreSQL ocupan varios GB. Comprueba el espacio con `df -h /var/lib`. [Instalación oficial de Docker en Ubuntu](https://docs.docker.com/engine/install/ubuntu/).
 
 ```bash
 sudo apt update
@@ -49,12 +49,14 @@ Mantén kind y kubectl en un directorio del usuario. [Guía oficial de kind](htt
 
 ## 2. Transferir y preparar el ZIP
 
-Transfiere el ZIP de la revisión aprobada. Usa un directorio nuevo y entra en la carpeta que contiene `compose.services.yaml`. El ZIP incluye Dockerfiles, archivos lock, migraciones, plantillas, clientes y scripts. Las claves se generan en el servidor y se guardan en archivos privados.
+Transfiere `Hidro-Mejora-1.3.0-fuente.zip` y su archivo de verificación al directorio personal del usuario de despliegue. Usa un directorio nuevo y entra en la carpeta que contiene `compose.services.yaml`. El ZIP incluye Dockerfiles, archivos lock, migraciones, plantillas, clientes y scripts. Las claves se generan en el servidor y se guardan en archivos privados.
 
 ```bash
+cd "$HOME"
+sha256sum -c Hidro-Mejora-1.3.0-fuente.zip.sha256
 mkdir -p "$HOME/hidro"
-unzip "$HOME/Downloads/Sedapal-feature-titularidad.zip" -d "$HOME/hidro"
-cd "$HOME/hidro/Sedapal-feature-titularidad"
+unzip -n Hidro-Mejora-1.3.0-fuente.zip -d "$HOME/hidro"
+cd "$HOME/hidro/Hidro-Mejora-1.3.0"
 test -f compose.services.yaml
 umask 077
 bash scripts/configurar.sh .env.services
@@ -82,7 +84,7 @@ docker compose --env-file .env.services -f compose.services.yaml exec -T db \
   psql -X -v ON_ERROR_STOP=1 -U hm_fixture -d hm_micro_lab < .local/demo-compose/semilla.sql
 ```
 
-Los accesos están en `.local/demo-compose/pares.tsv` y `.local/demo-compose/admin.txt`. Activa el 2FA del administrador para editar el padrón.
+Los accesos están en `.local/demo-compose/pares.tsv` y `.local/demo-compose/admin.txt`. Activa el 2FA del administrador para editar el padrón. Si ya tienes la base privada de la exposición en el equipo de origen, usa el [arranque de esa base](TITULARIDAD.md#arrancar-la-base-de-demo-existente).
 
 ## 4. Desplegar los seis servicios en un clúster kind nuevo
 
@@ -123,7 +125,7 @@ Mantén los dos túneles activos en terminales distintas. Si navegas desde otra 
 
 - Abre web y panel en los puertos 8280 y 8281 para Compose, o 8380 y 8381 para Kubernetes. En el modo simulado usa cuentas sintéticas. El proveedor actual de la instalación real sigue siendo el configurado fuera de este perfil.
 - Demuestra el control del padrón, el DNI erróneo, un alta válida y la consulta de recibos, incidencias y atención. Para mostrar el OTP en modo simulado usa el [flujo reproducible de pruebas](#prueba-de-los-seis-servicios) y el contrato de [titularidad](TITULARIDAD.md).
-- Genera Android en la estación de desarrollo con Node.js 22, JDK 21 y el SDK del proyecto. Para un emulador local que acceda al proxy de Compose usa `API_BASE_URL=http://10.0.2.2:8280 npm run cap:sync` y `npm run android:gradle -- :app:assembleDebug`. Un dispositivo externo requiere un origen HTTPS autorizado en `API_BASE_URL` y su origen Capacitor en CORS. [Configuración Android](ANDROID.md).
+- Genera Android en la estación de desarrollo con Node.js 22, JDK 21 y el SDK del proyecto. Para un emulador local que acceda al proxy de Compose usa `API_BASE_URL=http://10.0.2.2:8280 npm run cap:sync` y `npm run android:gradle -- :app:assembleDebug`. Un dispositivo externo requiere un origen HTTPS autorizado en `API_BASE_URL` y su origen Capacitor en CORS. La APK release 1.3.0 se construye con la URL HTTPS de producción. Usa una compilación de laboratorio configurada para la API aislada durante el ensayo local. [Configuración Android](ANDROID.md).
 
 ### Diagnóstico de red de kind
 

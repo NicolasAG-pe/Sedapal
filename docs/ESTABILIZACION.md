@@ -1,6 +1,6 @@
 # Estabilización · Software I
 
-Exposición final del jueves 3 de diciembre de 2026. Base de trabajo `3d1018b`, rama `feature/titularidad`. La base local conserva los diez pares, el administrador con 2FA, los recibos y las incidencias de demostración. El único cambio de datos en ella fue la edición auditada de los diez nombres ficticios.
+Este informe conserva la evidencia de la estabilización previa a 1.3.0. Exposición final del jueves 3 de diciembre de 2026. Base de trabajo `3d1018b`, rama `feature/titularidad`. La base local conserva los diez pares, el administrador con 2FA, los recibos y las incidencias de demostración. El único cambio de datos en ella fue la edición auditada de los diez nombres ficticios.
 
 ## Hallazgos y correcciones
 

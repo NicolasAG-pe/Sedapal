@@ -1,5 +1,13 @@
 # Historial de versiones
 
+## 1.3.0 · Candidata local
+
+- Android usa versionCode 11. Cliente web, panel y paquetes npm declaran 1.3.0.
+- Se corrigió el Compose de la base de demostración y se documentó el arranque con su configuración privada.
+- Se añadió verificación del alta administrativa, rechazo de DNI incorrecto, OTP simulado y login sobre PostgreSQL aislado.
+- Los diagramas editables se conservan en `docs/diagramas/`. Se retiró del seguimiento el material exclusivamente académico.
+- SonarQube conserva el proyecto `hidro-mejora-120` y sus reglas de análisis.
+
 ## Estabilización para Software I
 
 - Compose construye las imágenes desde el ZIP y conserva PostgreSQL en un volumen. Incluye los seis servicios y tres workers de demostración.

@@ -1,6 +1,6 @@
 {
   "name": "hidro-mejora-api",
-  "version": "1.0.0",
+  "version": "1.3.0",
   "description": "API REST del prototipo Hidro Mejora",
   "main": "server.js",
   "scripts": {

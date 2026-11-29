@@ -60,3 +60,19 @@ dist-admin/
 google-services.json
 *service-account*.json
 *access-token*.json
+
+# Entregables académicos, archivos de distribución y estado local de análisis.
+/DocumentosyMas/
+/Backend/documentacion/java-docs/
+/docs/HIDROBOT-FERIA-EVIDENCIAS.md
+/Entregables/
+/Evidencias/
+/Respaldos/
+*.docx
+*.pptx
+*.zip
+*.bundle
+.scannerwork/
+.sonar/
+*.pem
+*.key

@@ -49,3 +49,17 @@ test('Runtime candidato contiene OTP/rutas propias, recursos cliente y ningún s
  for(const value of ['RESEND_API_KEY','EMAIL_OTP_SECRET','EMAIL_OUTBOX_KEY','AUTH_TOKEN_SECRET','postgres://'])assert.equal(html.includes(value),false);
  assert.equal(fs.existsSync(path.join(out,'admin.js')),false);
 });
+
+test('Android, npm y las dos interfaces muestran la misma versión', () => {
+    const version = field(current('android/app/build.gradle'), 'versionName');
+    for (const folder of ['', 'Backend/']) {
+        const manifest = JSON.parse(current(folder + 'package.json'));
+        const lock = JSON.parse(current(folder + 'package-lock.json'));
+        assert.equal(manifest.version, version);
+        assert.equal(lock.version, version);
+        assert.equal(lock.packages[''].version, version);
+    }
+    for (const file of ['Frontend/index.html', 'Admin/index.html']) {
+        assert.ok(current(file).includes('Hidro-Mejora ' + version), file);
+    }
+});

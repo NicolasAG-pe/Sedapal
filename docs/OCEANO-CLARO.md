@@ -19,8 +19,8 @@ xdg-open http://127.0.0.1:45933/
 Si el entorno está apagado, inícialo en una terminal. Usa las dependencias del worktree y la imagen local de PostgreSQL que ya están en este equipo.
 
 ```bash
-cd /home/nico/.local/share/hidromejora/oceano-claro-implementacion
-export PATH="/home/nico/.nvm/versions/node/v22.23.4/bin:$PATH"
+cd "$(git rev-parse --show-toplevel)"
+node --version  # Node.js 22
 node scripts/revisar-oceano.cjs
 ```
 
@@ -65,14 +65,14 @@ xdg-open artifacts/oceano/visual/
 Para repetir las pruebas principales en este equipo, usa la base de QA dedicada en el puerto 45941. Es independiente de la revisión interactiva.
 
 ```bash
-cd /home/nico/.local/share/hidromejora/oceano-claro-implementacion
-export PATH="/home/nico/.nvm/versions/node/v22.23.4/bin:$PATH"
+cd "$(git rev-parse --show-toplevel)"
+node --version  # Node.js 22
 npm test
 npm run test:documents
 export HIDRO_EMAIL_TEST_DB_PORT=45941 HIDRO_TEST_ISOLATED_DB=1
 npm run test:integration
 HIDRO_RECEIPT_TEST_LEGACY=1 node --test --test-name-pattern="histórico duplicado" Backend/test/receipt-concurrency.cjs
-export HIDRO_TEST_CHROME=/home/nico/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome
+export HIDRO_TEST_CHROME="$(node -p 'require("playwright").chromium.executablePath()')"
 HIDRO_TEST_COMPOSE_SMOKE=0 HIDRO_TEST_REPORT_DIR="$PWD/artifacts/oceano/e2e" node scripts/test/admin-e2e.cjs
 export PLAYWRIGHT_BROWSERS_PATH="$PWD/artifacts/oceano/browser-cache"
 node --test --test-concurrency=1 scripts/test/payment-flow.cjs scripts/test/profile-navigation.test.cjs

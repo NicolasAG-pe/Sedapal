@@ -1,6 +1,6 @@
 # Mantenimiento, respaldo y diagnóstico
 
-Procedimientos para v1.0.0. Operar siempre sobre un destino identificado, con revisión del estado y respaldo previo cuando corresponda. Esta guía no ejecuta cambios ni restaura datos.
+Procedimientos de mantenimiento de Hidro-Mejora. Operar siempre sobre un destino identificado, con revisión del estado y respaldo previo cuando corresponda. Esta guía no ejecuta cambios ni restaura datos.
 
 ## PostgreSQL local: protección
 
@@ -59,7 +59,6 @@ No usar `--clean` ni restauraciones destructivas como procedimiento rutinario. U
 - Runtimes: `npm run build:web`, `npm run build:admin`, `npm run cap:sync`; configurar la base pública del destino antes de generar.
 - PDF de pruebas: `npm run test:documents`, con Poppler; salidas en artifacts.
 - Android: caches/builds bajo artifacts; antes de limpiar conservar APK distribuidos, checksums y evidencia relevante. La identidad release no es un archivo reconstruible.
-- Javadoc: comandos académicos en el [README Java](../Backend/documentacion/java-docs/README.md); no versionar HTML generado.
 
 Una coincidencia de hash no autoriza eliminar un recurso necesario por ruta/densidad. Revisar referencias y distinguir fuentes, copias de runtime, respaldo único y cache. No ejecutar git clean/reset ni limpiar carpetas privadas como mantenimiento normal. [LIMPIEZA-SEDAPAL](LIMPIEZA-SEDAPAL.md) es antecedente fechado, no una autorización de nuevas eliminaciones.
 

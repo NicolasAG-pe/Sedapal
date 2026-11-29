@@ -156,6 +156,12 @@ for (const target of ['monolito', 'auth']) test('Padrón, OTP, sesión, recupera
     assert.ok(!JSON.stringify(list.data).includes(JSON.stringify(dni)));
     const editPath = 'admin/padron/' + supply;
     await request(editPath, 428, { titular: 'Titular modificado' }, adminToken, 'PATCH');
+    const another = '987100125';
+    const anotherDni = '33445566';
+    const holder = { numero_suministro: another, titular: 'Eva Prado',
+        distrito: 'Ate', zona: 'Sector de prueba', dni: anotherDni };
+    const newAccount = { numero_suministro: another, dni: anotherDni, correo: 'autorizado2@example.invalid' };
+    await request('admin/padron', 428, holder, adminToken);
     await request('auth/2fa/setup', 200, { password }, adminToken);
     const { rows: [mfa] } = await pool.query('SELECT pendiente_secreto FROM usuario_2fa WHERE id_usuario=$1', [admin.id_usuario]);
     const totpSecret = crearCifradoTotp(env).decrypt(mfa.pendiente_secreto, admin.id_usuario);
@@ -168,15 +174,35 @@ for (const target of ['monolito', 'auth']) test('Padrón, OTP, sesión, recupera
     const protectedToken = strong.token;
     await request(editPath, 200, { titular: 'Titular corregido' }, protectedToken, 'PATCH');
     await request(editPath, 409, { dni: '00000001' }, protectedToken, 'PATCH');
-    const another = '987100125';
-    const anotherDni = '33445566';
-    await request('admin/padron', 201, { numero_suministro: another, titular: 'Titular ejemplo',
-        distrito: 'Ate', zona: 'Sector de prueba', dni: anotherDni, contacto_autorizado: 'autorizado2@example.invalid' }, protectedToken);
-    const pending = await register(202, { numero_suministro: another, dni: anotherDni, correo: 'autorizado2@example.invalid' });
+    await request('admin/padron', 201, { ...holder, contacto_autorizado: newAccount.correo }, protectedToken);
+    await register(409, { ...newAccount, dni: '00000001' });
+    assert.equal((await otpWorker.procesarUno()).estado, 'vacio');
+    const pending = await register(202, newAccount);
+    await request('auth/login', 401, { numero_suministro: another, dni: anotherDni, password });
+    assert.equal((await otpWorker.procesarUno()).estado, 'aceptado');
+    assert.equal(outgoing.at(-1).to[0], newAccount.correo);
+    const newCode = outgoing.at(-1).text.match(/: (\d{6})/)[1];
+    await request('auth/verify-email', 201, { registro_id: pending.data.registro_id, codigo: newCode });
+    const newLogin = await request('auth/login', 200, { numero_suministro: another, dni: anotherDni, password });
+    await request('auth/session', 200, null, newLogin.data.token);
+    const { data: newRegistry } = await request('admin/padron?suministro=' + another, 200, null, protectedToken);
+    assert.equal(newRegistry.items[0].titular, holder.titular);
+    assert.equal(newRegistry.items[0].registrado, true);
+    assert.equal(newRegistry.items[0].dni_mascarado, '••••••••');
+    const { data: newHistory } = await request('admin/padron/' + another + '/auditoria', 200, null, protectedToken);
+    assert.ok(newHistory.items.some(event => event.accion === 'alta'));
+    assert.ok(newHistory.items.some(event => event.accion === 'vinculacion'));
+    for (const result of [newRegistry, newHistory]) assert.ok(!JSON.stringify(result).includes(anotherDni));
+
+    const changed = { ...newAccount, numero_suministro: '987100126', dni: '55443322', correo: 'cambio@example.invalid' };
+    await request('admin/padron', 201, {
+        ...holder, numero_suministro: changed.numero_suministro, dni: changed.dni, contacto_autorizado: changed.correo
+    }, protectedToken);
+    const beforeChange = await register(202, changed);
     assert.equal((await otpWorker.procesarUno()).estado, 'aceptado');
     const previous = outgoing.at(-1).text.match(/: (\d{6})/)[1];
-    await request('admin/padron/' + another, 200, { dni: '66554433' }, protectedToken, 'PATCH');
-    await request('auth/verify-email', 400, { registro_id: pending.data.registro_id, codigo: previous });
+    await request('admin/padron/' + changed.numero_suministro, 200, { dni: '66554433' }, protectedToken, 'PATCH');
+    await request('auth/verify-email', 400, { registro_id: beforeChange.data.registro_id, codigo: previous });
 
     await pool.query('UPDATE padron_suministros SET habilitado=false WHERE numero_suministro=$1', [supply]);
     await request(editPath, 200, { desvincular: true }, protectedToken, 'PATCH');
