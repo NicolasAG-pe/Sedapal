@@ -1698,7 +1698,7 @@
     },
     {
       "path": "Backend/test/supply-ownership-postgres.cjs",
-      "sha256": "3d3c1ce3cbf1e57dfe5a2bc92b3f14f987f7c80b9329744abbd53c4be222b96b",
+      "sha256": "6eb827cae53bea5734f299aff79099b41dae985e6092289ffdeb816cabf468f1",
       "type": "integracion",
       "group": "integration",
       "nodeTest": true,
@@ -2319,7 +2319,7 @@
     },
     {
       "path": "scripts/test/android-upgrade.test.cjs",
-      "sha256": "1fdab820618af0538577a0bce47b6d63054f4e8fb8b3192a6538c307b3b9cf30",
+      "sha256": "d41a51bed863bef94dbe12700745f16ec3dd3f3e47adbf95940a045ddcbe247e",
       "type": "contrato",
       "group": "contract",
       "nodeTest": true,

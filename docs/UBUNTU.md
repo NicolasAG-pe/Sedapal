@@ -157,4 +157,6 @@ HIDRO_SMOKE_WEB_PORT=8380 HIDRO_SMOKE_ADMIN_PORT=8381 \
 node Backend/test/services-smoke.cjs
 ```
 
+El ZIP permite ejecutar esta prueba sin historial Git. Para el contrato de actualización Android (`npm run test:android:upgrade`), usa una copia Git con el tag histórico `v1.0.0`.
+
 El script verifica los roles de PostgreSQL, la recepción simulada de OTP, concurrencia, revocación, recibos, pagos, incidencias, cortes, atención, push y Socket.IO. También detiene y reanuda exclusivamente los procesos de ese despliegue aislado para comprobar recuperación.
