@@ -76,7 +76,7 @@ exports.start = async ({ t, env, db, authBase }) => {
             assert.equal((await request('/api/me/incidencias/' + incident.data.incidencia.id_incidencia + '/seguimiento', { token })).res.status, 200);
         },
         recovery: async ({ request, cuenta, token }) => {
-            const pending = await request('/api/auth/password-recovery/request', { metodo: 'POST', cuerpo: { correo: cuenta.correo, solicitud_id: crypto.randomUUID() } });
+            const pending = await request('/api/auth/password-recovery/request', { metodo: 'POST', cuerpo: { numero_suministro: cuenta.numero_suministro, dni: cuenta.dni, solicitud_id: crypto.randomUUID() } });
             assert.equal(pending.res.status, 202);
             const job = (await db.query('SELECT * FROM recuperacion_clave_outbox WHERE solicitud_id=$1', [pending.data.solicitud_id])).rows[0];
             const message = JSON.parse(C.open(job.payload, Buffer.from(env.PASSWORD_RECOVERY_OUTBOX_KEY, 'base64'), job.id, job.solicitud_id));

@@ -18,6 +18,9 @@ const { Pool } = require('pg');
 const { obtenerConfiguracion } = require('../../config');
 const { AUTH_CONTRACT } = require('../../auth-contract');
 const { crearDosFactores, permiteSesion } = require('../../two-factor');
+const { createSupplyOwnership, protectAuthJson } = require('../../supply-ownership');
+const { registerSupplyLogin } = require('../../supply-login');
+const { registerSupplyAdmin } = require('../../supply-admin');
 const { crearRegistroCorreo, registrarRutasCorreo } = require('../../email-registration');
 const { createPasswordRecovery, registerPasswordRecovery, transaction: passwordTransaction } = require('../../password-recovery');
 const { obtenerClaveOutbox } = require('../../outbox-crypto');
@@ -26,7 +29,8 @@ const INTROSPECT = require('./internal-transport.cjs');
 
 const READY_TABLES = ['usuarios', 'suministros', 'usuario_2fa', 'usuario_2fa_recuperacion', 'desafios_2fa',
     'registros_correo_pendientes', 'registros_correo_envios', 'correo_outbox',
-    'recuperacion_clave_limites', 'recuperaciones_clave', 'recuperacion_clave_outbox'];
+    'recuperacion_clave_limites', 'recuperaciones_clave', 'recuperacion_clave_outbox',
+    'padron_suministros', 'padron_auditoria'];
 
 function log(evento, campos = {}) {
     // Logs JSON sin JWT, OTP, contraseñas, correo ni cuerpos.
@@ -51,6 +55,7 @@ function createService({ pool, env = process.env, hooks = {} }) {
     // Límite acotado igual al monolito; verify conserva los bytes originales
     // porque la firma HMAC del contrato interno cubre el cuerpo exacto.
     app.use(express.json({ limit: '3mb', verify: (req, res, buf) => { req.rawBody = buf.toString('utf8'); } }));
+    app.use(protectAuthJson);
 
     function limitadorGenerico(maxPeticiones, ventanaMinutos) {
         return rateLimit({ windowMs: ventanaMinutos * 60 * 1000, max: maxPeticiones,
@@ -97,7 +102,8 @@ function createService({ pool, env = process.env, hooks = {} }) {
     // --- Composición de dominio Auth (igual que server.js) ---
     const dosFactores = crearDosFactores({ pool, verificarClave, emitirSesion: respuestaSesion,
         cerrarSockets: id => cerrarSocketsUsuario(id, 'mfa'), env });
-    const passwordRecovery = createPasswordRecovery({ pool, hashPassword: generarClaveHash, verifyPassword: verificarClave,
+    const ownership = createSupplyOwnership(env);
+    const passwordRecovery = createPasswordRecovery({ pool, ownership, hashPassword: generarClaveHash, verifyPassword: verificarClave,
         verifyFactor: (...args) => dosFactores.verifyPasswordRecovery(...args),
         closeSockets: id => cerrarSocketsUsuario(id, 'credenciales'), env });
     let configCorreo = null;
@@ -105,7 +111,7 @@ function createService({ pool, env = process.env, hooks = {} }) {
         const config = obtenerConfigCorreo(env, { requiereApiKey: false });
         if (config) configCorreo = { ...config, key: obtenerClaveOutbox(env) };
     } catch (_) { log('config_correo_invalida'); }
-    const registroCorreo = crearRegistroCorreo({ pool, key: configCorreo && configCorreo.key,
+    const registroCorreo = crearRegistroCorreo({ pool, ownership, key: configCorreo && configCorreo.key,
         from: configCorreo && configCorreo.from, proveedor: configCorreo?.provider || 'resend',
         secreto: configCorreo && configCorreo.secreto, generarClaveHash, verificarClave,
         correoPermitido: env.EMAIL_REGISTRATION_ALLOWED_EMAIL || null,
@@ -153,7 +159,7 @@ function createService({ pool, env = process.env, hooks = {} }) {
                 return res.status(401).json({ estado: 'error', codigo: 'SESSION_REAUTH_REQUIRED', mensaje: 'Inicia sesión nuevamente para verificar tu cuenta.' });
             }
             req.user = { id_usuario: fila.id_usuario, id_suministro: fila.id_suministro,
-                numero_suministro: fila.numero_suministro, rol: fila.rol, mfa_version: fila.mfa_version };
+                numero_suministro: fila.numero_suministro, rol: fila.rol, mfa_version: fila.mfa_version, mfa_verified: fila.mfa_activo };
             return next();
         } catch (_) {
             return res.status(500).json({ estado: 'error', mensaje: 'Error interno del servidor.' });
@@ -172,47 +178,10 @@ function createService({ pool, env = process.env, hooks = {} }) {
     }
 
     // ================== RUTAS PÚBLICAS DE AUTH ==================
-    app.post('/api/auth/login', limiteLogin, async (req, res) => {
-        res.set('Cache-Control', 'no-store');
-        try {
-            const { numero_suministro, password } = req.body || {};
-            if (!/^\d{9}$/.test(String(numero_suministro || ''))) {
-                return res.status(400).json({ estado: 'error', mensaje: 'El número de suministro debe contener 9 dígitos.' });
-            }
-            if (typeof password !== 'string' || password.length < 4 || password.length > 128) {
-                return res.status(401).json({ estado: 'error', mensaje: 'Número de suministro o contraseña incorrectos.' });
-            }
-            const resultado = await pool.query(
-                `SELECT u.id_usuario, u.correo, u.clave_hash, u.rol, u.activo,
-                        COALESCE(m.version,0) AS mfa_version, COALESCE(m.activo,FALSE) AS mfa_activo,
-                        s.id_suministro, s.numero_suministro
-                 FROM suministros s
-                 JOIN usuarios u ON u.id_usuario = s.id_usuario
-                 LEFT JOIN usuario_2fa m ON m.id_usuario=u.id_usuario
-                 WHERE s.numero_suministro = $1
-                 LIMIT 1;`, [String(numero_suministro)]);
-            if (resultado.rowCount === 0) {
-                return res.status(401).json({ estado: 'error', mensaje: 'Número de suministro o contraseña incorrectos.' });
-            }
-            const fila = resultado.rows[0];
-            if (fila.activo === false) {
-                return res.status(403).json({ estado: 'error', mensaje: 'Esta cuenta no se encuentra habilitada.' });
-            }
-            if (!verificarClave(password, fila.clave_hash)) {
-                return res.status(401).json({ estado: 'error', mensaje: 'Número de suministro o contraseña incorrectos.' });
-            }
-            if (fila.mfa_activo) {
-                const challenge = await dosFactores.challenge(fila);
-                if (challenge.error) return res.status(challenge.error.status).json({ estado: 'error', mensaje: challenge.error.mensaje });
-                return res.set('Cache-Control', 'no-store').status(202).json(challenge);
-            }
-            return res.status(200).json({ estado: 'ok', token: generarTokenAcceso(fila),
-                usuario: { id_usuario: fila.id_usuario, correo: fila.correo, rol: fila.rol },
-                suministro: { id_suministro: fila.id_suministro, numero_suministro: fila.numero_suministro } });
-        } catch (_) {
-            return res.status(500).json({ estado: 'error', mensaje: 'Error interno del servidor.' });
-        }
-    });
+    registerSupplyLogin(app, { pool, ownership, limit: limiteLogin,
+        verifyPassword: verificarClave, twoFactor: dosFactores, session: respuestaSesion });
+    registerSupplyAdmin(app, { pool, ownership, authorize: requiereAdmin, limit: limitadorGenerico(60, 15),
+        closeSockets: id => cerrarSocketsUsuario(id, 'titularidad') });
 
     // Restauración Android: verifica JWT y estado actual; no emite tokens nuevos.
     app.get('/api/auth/session', (req, res, next) => { res.set('Cache-Control', 'no-store'); next(); },
@@ -497,7 +466,7 @@ if (require.main === module) {
     try {
         const service = fromEnvironment(process.env);
         service.server.on('error', () => { console.error(JSON.stringify({ service: 'auth', event: 'listen_error' })); process.exitCode = 1; });
-        service.server.listen(service.port, '0.0.0.0', () => {
+        service.server.listen(service.port, process.env.HIDRO_API_BIND_HOST || '0.0.0.0', () => {
             log('ready', { port: service.port });
             if (process.send) process.send({ event: 'ready', port: service.port });
         });

@@ -9,6 +9,8 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const http = require('node:http');
 const jwt = require('jsonwebtoken');
+const { createSupplyOwnership } = require('../supply-ownership');
+const { fixtureEnv, dniFor } = require('./supply-ownership-fixture.cjs');
 const { createService, fromEnvironment } = require('../services/auth/server.cjs');
 const { PATH, key, signature, configuration, identidad, createIntrospector } = require('../services/auth/internal-transport.cjs');
 
@@ -16,7 +18,7 @@ const AUTH_SECRET = crypto.randomBytes(32).toString('hex');
 const INTROSPECT_SECRET = crypto.randomBytes(32).toString('hex');
 const OUTBOX_KEY = crypto.randomBytes(32).toString('base64');
 const OTP_SECRET = crypto.randomBytes(32).toString('hex');
-const ENV = { AUTH_TOKEN_SECRET: AUTH_SECRET, AUTH_INTERNAL_SECRET: INTROSPECT_SECRET, EMAIL_OUTBOX_KEY: OUTBOX_KEY,
+const ENV = { ...fixtureEnv, AUTH_TOKEN_SECRET: AUTH_SECRET, AUTH_INTERNAL_SECRET: INTROSPECT_SECRET, EMAIL_OUTBOX_KEY: OUTBOX_KEY,
     EMAIL_OTP_SECRET: OTP_SECRET, RESEND_FROM: 'correo@example.invalid', EMAIL_REGISTRATION_ENABLED: '0',
     NODE_ENV: 'test' };
 
@@ -70,7 +72,8 @@ test('El servicio expone exactamente las rutas del dominio Auth y ninguna ajena'
         .flatMap(layer => Object.entries(layer.route.methods)
             .filter(([, activo]) => activo).map(([metodo]) => metodo.toUpperCase() + ' ' + layer.route.path))
         .sort();
-    const esperadas = ['GET /api/auth/2fa', 'GET /api/auth/capabilities', 'GET /api/auth/password-recovery/capabilities',
+    const esperadas = ['GET /api/admin/padron', 'GET /api/admin/padron/:suministro/auditoria',
+        'POST /api/admin/padron', 'PATCH /api/admin/padron/:suministro', 'GET /api/auth/2fa', 'GET /api/auth/capabilities', 'GET /api/auth/password-recovery/capabilities',
         'GET /api/auth/session', 'GET /api/me/perfil', 'GET /api/perfil/:suministro', 'GET /live', 'GET /ready',
         'POST ' + PATH, 'POST /api/auth/2fa/confirm', 'POST /api/auth/2fa/disable', 'POST /api/auth/2fa/login',
         'POST /api/auth/2fa/recovery', 'POST /api/auth/2fa/setup', 'POST /api/auth/change-password',
@@ -117,16 +120,17 @@ test('requiereAuth replica el monolito: 401/403 fail-closed y 200 solo con estad
 test('Login conserva validaciones, scrypt y claims del monolito', async t => {
     const pool = fakePool([
         [/FROM suministros s\s+JOIN usuarios u/, () => ({ rows: [{ id_usuario: 7, correo: 'u@example.invalid', clave_hash: hashFixture(CLAVE),
-            rol: 'usuario', activo: true, mfa_version: 0, mfa_activo: false, id_suministro: 3, numero_suministro: '900000007' }], rowCount: 1 })],
+            rol: 'usuario', activo: true, mfa_version: 0, mfa_activo: false, id_suministro: 3, numero_suministro: '900000007', habilitado: true,
+            dni_hmac: createSupplyOwnership(ENV).digest('900000007', dniFor('900000007')) }], rowCount: 1 })],
         [/FROM usuarios u\s+LEFT JOIN suministros s/, () => filaIdentidad()]
     ]);
     const s = await start(t, { pool });
     assert.equal((await s.fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ numero_suministro: '90000000', password: CLAVE }) })).status, 400);
     assert.equal((await s.fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ numero_suministro: '900000007', password: 'Incorrecta1' }) })).status, 401);
+        body: JSON.stringify({ numero_suministro: '900000007', dni: dniFor('900000007'), password: 'Incorrecta1' }) })).status, 401);
     const respuesta = await s.fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ numero_suministro: '900000007', password: CLAVE }) });
+        body: JSON.stringify({ numero_suministro: '900000007', dni: dniFor('900000007'), password: CLAVE }) });
     assert.equal(respuesta.status, 200);
     assert.equal(respuesta.headers.get('cache-control'), 'no-store');
     const datos = await respuesta.json();
@@ -139,12 +143,13 @@ test('Login conserva validaciones, scrypt y claims del monolito', async t => {
     assert.equal(claims.mfa_version, 0);
     assert.deepEqual(claims.amr, ['pwd']);
     assert.equal(claims.numero_suministro, '900000007');
-    // Cuenta desactivada: 403 antes de validar clave (paridad con monolito)
+    // Cuenta desactivada: 403 con credenciales correctas (paridad con monolito)
     const s2 = await start(t, { pool: fakePool([[/FROM suministros s\s+JOIN usuarios u/, () => ({ rows: [{ id_usuario: 7, correo: 'u@example.invalid',
         clave_hash: hashFixture(CLAVE), rol: 'usuario', activo: false, mfa_version: 0, mfa_activo: false,
-        id_suministro: 3, numero_suministro: '900000007' }], rowCount: 1 })]]) });
+        id_suministro: 3, numero_suministro: '900000007', habilitado: true,
+            dni_hmac: createSupplyOwnership(ENV).digest('900000007', dniFor('900000007')) }], rowCount: 1 })]]) });
     assert.equal((await s2.fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ numero_suministro: '900000007', password: CLAVE }) })).status, 403);
+        body: JSON.stringify({ numero_suministro: '900000007', dni: dniFor('900000007'), password: CLAVE }) })).status, 403);
 });
 
 test('Contrato interno de introspección: identidad vigente sin secretos', async t => {

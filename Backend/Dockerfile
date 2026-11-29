@@ -2,6 +2,7 @@ FROM node:22-alpine
 
 WORKDIR /app
 
+COPY supply-ownership.js supply-login.js supply-admin.js ./
 COPY package.json package-lock.json ./
 
 RUN npm ci --omit=dev

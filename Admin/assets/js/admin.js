@@ -15,7 +15,7 @@
   const authControllers=new Set();
   let page = 'admin', attempt = 0;
   const allowedPages = ['admin', 'admin-usuarios', 'admin-recibos', 'admin-cortes',
-    'admin-incidencias', 'admin-pagos', 'admin-atencion', 'admin-cuenta'];
+    'admin-incidencias', 'admin-pagos', 'admin-atencion', 'admin-cuenta', 'admin-padron'];
   const api = shared.createApi(session, () => security.onSessionInvalidated(() =>
     logout('Sesión terminada o acceso denegado. Inicia sesión nuevamente.')));
   const security=window.createHMTwoFactorUI({session:{token:session.token,authFetch:authRequest},apiFetch:api.fetch,
@@ -59,12 +59,12 @@
   const realtime = shared.createRealtime(session, {
     events: ['incidencia:nueva', 'incidencia:actualizada', 'atencion:nueva',
       'atencion:actualizada', 'recibo:nuevo', 'recibo:actualizado', 'pago:nuevo', 'corte:actualizado'],
-    onChange: () => { if (session.isAdmin() && modules) modules.load(page); },
+    onChange: () => { if (session.isAdmin() && modules && page !== 'admin-padron') modules.load(page); },
     onStatus: updateConnection,
     onInvalidated: () => security.onSessionInvalidated(() => logout('Tu sesión cambió o terminó. Inicia sesión nuevamente.'))
   });
 
-  const passwordRecovery=window.createHMPasswordRecovery({container:document.getElementById('password-recovery'),
+  const passwordRecovery=window.createHMPasswordRecovery({admin:true,container:document.getElementById('password-recovery'),
     onOpen:()=>{security.clear();loginForm.reset();loginForm.hidden=true;document.getElementById('admin-forgot-wrap').hidden=true;},
     onClose:(message,success)=>logout(message,success)
   });
@@ -131,6 +131,7 @@
       history.replaceState(null, '', '#' + page);
       return;
     }
+    if (page === 'admin-padron' && next !== page) modules.clearSupplyEdit();
     page = allowedPages.includes(next) ? next : 'admin';
     document.getElementById('admin-security').hidden=page!=='admin-cuenta';
     if(page==='admin-cuenta')security.load();
@@ -1453,7 +1454,8 @@
 
 
 
-    const loaders = { admin: cargarDashboardAdmin, 'admin-cuenta': cargarCuentaAdmin,
+    const supplyRegistry = window.createHMSupplyRegistry({ root: main, apiFetch, notify });
+    const loaders = { 'admin-padron': supplyRegistry.load, admin: cargarDashboardAdmin, 'admin-cuenta': cargarCuentaAdmin,
       'admin-usuarios': cargarAdminUsuarios, 'admin-recibos': cargarAdminRecibos,
       'admin-cortes': cargarAdminCortes, 'admin-incidencias': cargarAdminIncidencias,
       'admin-pagos': cargarAdminPagos, 'admin-atencion': cargarAdminAtencion };
@@ -1474,7 +1476,9 @@
           if(!disposed && version===loadVersion)status.textContent='';
         }
       },
+      clearSupplyEdit: supplyRegistry.clear,
       dispose() {
+        supplyRegistry.clear();
         incidentTimeline.destroy();incidentChanges.clear();pendingIncidentChanges.clear();
         disposed = true;operationManager.dispose();
         cargarAdminPagosDebounced.cancel(); cargarAdminAtencionDebounced.cancel();

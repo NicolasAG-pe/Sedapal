@@ -133,7 +133,13 @@ async function drain(w = worker) {
   throw Error("Demasiados correos en fixture.");
 }
 async function request(email, id = crypto.randomUUID()) {
-  const r = await post("request", { correo: email, solicitud_id: id }, 202);
+  const { rows: [account] } = await ctx.db.query(`SELECT s.numero_suministro,u.rol FROM usuarios u
+    JOIN suministros s USING (id_usuario) WHERE lower(u.correo)=$1`, [email.trim().toLowerCase()]);
+  const number = account?.numero_suministro || "100000001";
+  const identity = account?.rol === "admin"
+    ? { tipo: "admin", correo: email }
+    : { numero_suministro: number, dni: number.slice(1) };
+  const r = await post("request", { ...identity, solicitud_id: id }, 202);
   return r.data;
 }
 function code(u) {
@@ -550,7 +556,7 @@ test("límite IP independiente de existencia y ni el suministro ni un token de a
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Forwarded-For": fixed },
       body: JSON.stringify({
-        correo: "ip." + i + "@example.invalid",
+        numero_suministro: String(101000000 + i), dni: "00000001",
         solicitud_id: crypto.randomUUID(),
       }),
     });

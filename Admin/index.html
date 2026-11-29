@@ -51,6 +51,7 @@
         <span class="nav-label">Administración</span>
         <button type="button" data-sec="admin" data-icon="grid">Resumen</button>
         <button type="button" data-sec="admin-usuarios" data-icon="users">Usuarios y suministros</button>
+        <button type="button" data-sec="admin-padron" data-icon="users">Padrón de suministros</button>
         <button type="button" data-sec="admin-recibos" data-icon="receipt">Recibos</button>
         <button type="button" data-sec="admin-pagos" data-icon="payment">Pagos</button>
         <span class="nav-label">Operaciones</span>
@@ -327,6 +328,47 @@
       </div>
 
       <!-- ADMIN USUARIOS -->
+      <section class="dash-sec" id="sec-admin-padron" aria-labelledby="admin-padron-heading">
+        <h2 class="page-title" id="admin-padron-heading" tabindex="-1">Padrón de suministros</h2>
+        <div class="support-card">
+          <form id="padron-search">
+            <div class="field"><label for="padron-filter">Buscar por suministro</label>
+              <input id="padron-filter" inputmode="numeric" maxlength="9" pattern="[0-9]{9}"></div>
+            <button class="btn btn-ghost" type="submit">Buscar</button>
+            <button class="btn btn-primary" type="button" id="padron-new">Agregar suministro</button>
+          </form>
+          <p id="padron-status" role="status"></p>
+          <div class="table-wrap" tabindex="0" aria-label="Resultados del padrón">
+            <table class="admin-table">
+              <thead><tr><th>Suministro</th><th>Titular</th><th>Distrito y zona</th><th>DNI</th><th>Estado</th><th>Acciones</th></tr></thead>
+              <tbody id="padron-rows"></tbody>
+            </table>
+          </div>
+          <button class="btn btn-ghost" type="button" id="padron-more" hidden>Ver más</button>
+        </div>
+        <form class="support-card" id="padron-form" hidden>
+          <h3 id="padron-form-title">Agregar suministro</h3>
+          <div class="field"><label for="padron-number">Número de suministro</label>
+            <input id="padron-number" maxlength="9" inputmode="numeric" pattern="[0-9]{9}" required></div>
+          <div class="field"><label for="padron-name">Titular</label><input id="padron-name" maxlength="150" required></div>
+          <div class="field"><label for="padron-district">Distrito</label><input id="padron-district" maxlength="100" required></div>
+          <div class="field"><label for="padron-zone">Zona</label><input id="padron-zone" maxlength="150" required></div>
+          <div class="field"><label for="padron-dni">DNI del titular</label>
+            <input id="padron-dni" type="password" inputmode="numeric" autocomplete="off" maxlength="8" pattern="[0-9]{8}"></div>
+          <div class="field"><label for="padron-contact">Nuevo correo autorizado</label>
+            <input id="padron-contact" type="email" autocomplete="off" maxlength="120"></div>
+          <label><input id="padron-contact-clear" type="checkbox"> Retirar el contacto autorizado</label>
+          <label><input id="padron-enabled" type="checkbox" checked> Habilitar registro</label>
+          <p id="padron-edit-help">Para guardar, activa la verificación en dos pasos en Mi cuenta.</p>
+          <p id="padron-form-status" role="status"></p>
+          <button class="btn btn-primary" type="submit">Guardar</button>
+          <button class="btn btn-ghost" type="button" id="padron-cancel">Cancelar</button>
+        </form>
+        <section class="support-card" id="padron-audit" aria-labelledby="padron-audit-title" hidden>
+          <h3 id="padron-audit-title" tabindex="-1">Historial de titularidad</h3>
+          <ol id="padron-events"></ol>
+        </section>
+      </section>
       <div class="dash-sec" id="sec-admin-usuarios" aria-label="Usuarios y suministros">
         <div class="page-header">
           <div>
@@ -545,6 +587,7 @@
   <script src="assets/js/incident-review.js"></script>
   <script src="assets/js/admin-table.js"></script>
   <script src="assets/js/payment-management.js"></script>
+  <script src="assets/js/supply-registry.js"></script>
   <script src="assets/js/admin.js"></script>
 </body>
 </html>

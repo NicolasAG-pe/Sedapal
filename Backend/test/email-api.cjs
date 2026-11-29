@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { nuevaBase, sql } = require('./email-schema.cjs');
+const { fixtureEnv, authorizeSupply, dniFor } = require('./supply-ownership-fixture.cjs');
 const { crearRegistroCorreo } = require('../email-registration');
 const { crearProcesadorOutbox } = require('../email-outbox');
 const { crearRemitente } = require('../resend-mail');
@@ -9,8 +10,9 @@ const { crearRemitente } = require('../resend-mail');
 async function iniciar({ autoDrain = true, registrationEnabled = process.env.EMAIL_REGISTRATION_ENABLED ?? '1', databasePrefix = 'api', schemaSql, port = 0 } = {}) {
     const { pool: db, connection } = await nuevaBase(databasePrefix);
     await db.query(schemaSql || sql('init.sql'));
+    await db.query(sql('migrations/016_padron_titularidad.sql'));
     const authSecret = crypto.randomBytes(32).toString('hex');
-    Object.assign(process.env, { DATABASE_URL: '', DB_HOST: connection.host, DB_PORT: String(connection.port),
+    Object.assign(process.env, fixtureEnv, { DATABASE_URL: '', DB_HOST: connection.host, DB_PORT: String(connection.port),
         POSTGRES_DB: connection.database, POSTGRES_USER: connection.user, POSTGRES_PASSWORD: connection.password,
         AUTH_TOKEN_SECRET: authSecret, EMAIL_OTP_SECRET: crypto.randomBytes(32).toString('hex'),
         EMAIL_OUTBOX_KEY: crypto.randomBytes(32).toString('base64'), RESEND_API_KEY: 'fixture-provider-key', RESEND_FROM: 'correo@example.invalid', NODE_ENV: 'test' });
@@ -41,6 +43,11 @@ async function iniciar({ autoDrain = true, registrationEnabled = process.env.EMA
     const base = `http://127.0.0.1:${backend.httpServer.address().port}`;
     let ip = 1;
     async function request(ruta, body, status, fixedIP) {
+        if (['register', 'login'].includes(ruta) && typeof body?.numero_suministro === 'string') {
+            await authorizeSupply(db, body.numero_suministro);
+            body = { dni: dniFor(body.numero_suministro), ...body };
+        }
+        if (ruta === 'register' && body) body = { password_confirmacion: body.password, ...body };
         const res = await originalFetch(base + '/api/auth/' + (['register','resend-verification'].includes(ruta)?'otp/':'') + ruta, { method: 'POST',
             headers: { 'Content-Type': 'application/json', 'X-Hidro-Auth-Contract':'otp-outbox-v1', 'X-Forwarded-For': fixedIP || `192.0.2.${ip++}` },
             body: JSON.stringify(ruta==='register' && body && body.solicitud_id===undefined ? {...body,solicitud_id:crypto.randomUUID()} : body) });
@@ -51,7 +58,7 @@ async function iniciar({ autoDrain = true, registrationEnabled = process.env.EMA
         return { data, res };
     }
     const password = 'FixtureEmail123';
-    const registro = (n, correo = `cliente${n}@example.invalid`) => ({ correo, numero_suministro: String(900000000+n), password });
+    const registro = (n, correo = `cliente${n}@example.invalid`) => ({ correo, numero_suministro: String(900000000+n), dni: dniFor(String(900000000+n)), password, password_confirmacion: password });
     const codigo = correo => mensajes.filter(m => m.correo === correo).at(-1).codigo;
     const verificar = (id, codigo) => ({ registro_id: id, codigo });
     async function adelantarEnvios() {

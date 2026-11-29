@@ -1,5 +1,6 @@
 'use strict';
 const crypto = require('node:crypto');
+const { isDni } = require('./supply-ownership');
 const { AUTH_CONTRACT } = require('./auth-contract');
 const { encolarCorreo, cancelarEventos } = require('./email-outbox');
 const { crearCodigo, coincideCodigo, OTP_MAX_ATTEMPTS,
@@ -17,7 +18,7 @@ const uuid = valor => typeof valor === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a
 const CONTRATO_CORREO = 'otp-outbox-v1';
 const ACTUALIZAR_CLIENTE = 'Actualiza Hidro-Mejora para crear una cuenta y verificar tu correo. Si ya tienes cuenta, puedes iniciar sesión normalmente.';
 
-function crearRegistroCorreo({ pool, key, from, secreto, generarClaveHash, verificarClave, altasHabilitadas = true, proveedor = 'resend', correoPermitido = null, emitirSesion = null }) {
+function crearRegistroCorreo({ pool, key, from, secreto, generarClaveHash, verificarClave, altasHabilitadas = true, proveedor = 'resend', correoPermitido = null, emitirSesion = null, ownership = null }) {
     if (correoPermitido !== null && (typeof correoPermitido !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correoPermitido))) throw new Error('Destinatario canario inválido.');
     function permitirCorreo(correo) {
         if (correoPermitido !== null && correo !== correoPermitido.toLowerCase()) throw new ErrorRegistro(503, 'El registro no está disponible temporalmente. Intenta más tarde.');
@@ -65,7 +66,13 @@ function crearRegistroCorreo({ pool, key, from, secreto, generarClaveHash, verif
                 Math.max(1, Math.ceil(OTP_RESEND_SECONDS - Number(r.transcurrido))));
         }
     }
-    async function comprobarCuenta(cliente, correo, suministro) {
+    async function comprobarCuenta(cliente, correo, suministro, proof) {
+        if (ownership) {
+            if (!ownership.enabled) throw new ErrorRegistro(503, 'El registro no está disponible temporalmente.');
+            const entry = await ownership.claimable(cliente, suministro, correo, proof);
+            if (!entry) throw ocupado();
+            return entry;
+        }
         const { rows: [r] } = await cliente.query(`SELECT
             EXISTS(SELECT 1 FROM usuarios WHERE lower(correo)=$1) OR
             EXISTS(SELECT 1 FROM suministros WHERE numero_suministro=$2) AS existe`, [correo, suministro]);
@@ -127,6 +134,10 @@ function crearRegistroCorreo({ pool, key, from, secreto, generarClaveHash, verif
                 !/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
                 throw new ErrorRegistro(400, 'La contraseña debe tener entre 8 y 128 caracteres, al menos una letra y un número.');
             }
+            if (ownership && !isDni(body.dni)) throw new ErrorRegistro(400, 'El DNI del titular debe contener 8 dígitos.');
+            if (ownership && password !== body.password_confirmacion) {
+                throw new ErrorRegistro(400, 'Las contraseñas no coinciden.');
+            }
             if(body.solicitud_id!==undefined && !uuid(body.solicitud_id))throw new ErrorRegistro(400,'Identificador de solicitud inválido.');
             const id=body.solicitud_id || crypto.randomUUID();
             const claveHash = generarClaveHash(password);
@@ -140,19 +151,23 @@ function crearRegistroCorreo({ pool, key, from, secreto, generarClaveHash, verif
                     if(existente.correo!==correo || existente.numero_suministro!==suministro || !existente.clave_hash ||
                         !verificarClave || !verificarClave(password,existente.clave_hash))throw ocupado();
                     if(!existente.vigente || existente.invalidado || existente.intentos>=OTP_MAX_ATTEMPTS)throw invalido();
+                    if (ownership && !existente.consumido_en) {
+                        await comprobarCuenta(cliente, correo, suministro, { dni: body.dni, revision: existente.padron_revision });
+                    }
                     return estadoSolicitud(cliente,existente);
                 }
+                const entry = await comprobarCuenta(cliente, correo, suministro, { dni: body.dni });
                 await comprobarEnvios(cliente, correo, suministro);
-                await comprobarCuenta(cliente, correo, suministro);
                 // Una nueva solicitud sustituye las anteriores para el mismo correo.
                 const { rows: anteriores } = await cliente.query(`UPDATE registros_correo_pendientes
                     SET invalidado=TRUE,clave_hash='',codigo_hash=$2
                     WHERE correo=$1 AND consumido_en IS NULL AND NOT invalidado RETURNING id`, [correo, '0'.repeat(64)]);
                 for (const anterior of anteriores) await cancelarEventos(cliente, anterior.id);
+                const values = [id, correo, suministro, claveHash, '0'.repeat(64), REGISTRATION_TTL_SECONDS];
+                if (ownership) values.push(entry.revision);
                 await cliente.query(`INSERT INTO registros_correo_pendientes
-                    (id,correo,numero_suministro,clave_hash,codigo_hash,codigo_vence_en,vence_en)
-                    VALUES ($1,$2,$3,$4,$5,clock_timestamp(),clock_timestamp()+make_interval(secs=>$6))`,
-                [id, correo, suministro, claveHash, '0'.repeat(64), REGISTRATION_TTL_SECONDS]);
+                    (id,correo,numero_suministro,clave_hash,codigo_hash,codigo_vence_en,vence_en${ownership ? ',padron_revision' : ''})
+                    VALUES ($1,$2,$3,$4,$5,clock_timestamp(),clock_timestamp()+make_interval(secs=>$6)${ownership ? ',$7' : ''})`, values);
                 return enviar(cliente, { id, correo });
             });
         },
@@ -162,8 +177,8 @@ function crearRegistroCorreo({ pool, key, from, secreto, generarClaveHash, verif
             return transaccion(async cliente => {
                 const r = await buscar(cliente, body.registro_id);
                 permitirCorreo(r.correo);
+                await comprobarCuenta(cliente, r.correo, r.numero_suministro, { revision: r.padron_revision });
                 await comprobarEnvios(cliente, r.correo, r.numero_suministro);
-                await comprobarCuenta(cliente, r.correo, r.numero_suministro);
                 // Los reenvíos NO reinician el contador de intentos.
                 return enviar(cliente, r);
             });
@@ -187,10 +202,20 @@ function crearRegistroCorreo({ pool, key, from, secreto, generarClaveHash, verif
                     // El fallo se devuelve después del COMMIT para persistir el intento.
                     return null;
                 }
-                await comprobarCuenta(cliente, r.correo, r.numero_suministro);
+                const entry = await comprobarCuenta(cliente, r.correo, r.numero_suministro, { revision: r.padron_revision });
                 const { rows: [u] } = await cliente.query(`INSERT INTO usuarios(correo,clave_hash,correo_verificado_en)
                     VALUES ($1,$2,clock_timestamp()) RETURNING id_usuario`, [r.correo, r.clave_hash]);
-                await cliente.query('INSERT INTO suministros(numero_suministro,id_usuario) VALUES ($1,$2)', [r.numero_suministro, u.id_usuario]);
+                if (ownership) {
+                    const link = await cliente.query(`INSERT INTO suministros(numero_suministro,id_usuario,distrito,zona)
+                        VALUES ($1,$2,$3,$4) ON CONFLICT (numero_suministro)
+                        DO UPDATE SET id_usuario=EXCLUDED.id_usuario WHERE suministros.id_usuario IS NULL`,
+                    [r.numero_suministro, u.id_usuario, entry.distrito, entry.zona]);
+                    if (link.rowCount !== 1) throw ocupado();
+                    await cliente.query(`INSERT INTO padron_auditoria(numero_suministro,actor_id,accion)
+                        VALUES ($1,$2,'vinculacion')`, [r.numero_suministro, u.id_usuario]);
+                } else {
+                    await cliente.query('INSERT INTO suministros(numero_suministro,id_usuario) VALUES ($1,$2)', [r.numero_suministro, u.id_usuario]);
+                }
                 await cliente.query(`UPDATE registros_correo_pendientes SET consumido_en=clock_timestamp(),
                     clave_hash='',codigo_hash=$2 WHERE id=$1`, [r.id, '0'.repeat(64)]);
                 await cancelarEventos(cliente, r.id);
@@ -211,7 +236,7 @@ function crearRegistroCorreo({ pool, key, from, secreto, generarClaveHash, verif
 
 function registrarRutasCorreo(app, servicio, { registro, verificacion, reenvio, consulta }) {
     app.get('/api/auth/capabilities', consulta, (req,res)=>res.set('Cache-Control','no-store').json({
-        estado:'ok',contratos_registro:[CONTRATO_CORREO],verificacion_correo_obligatoria:true,auth_contract:AUTH_CONTRACT
+        estado:'ok',contratos_registro:[CONTRATO_CORREO],verificacion_correo_obligatoria:true,titularidad_obligatoria:true,auth_contract:AUTH_CONTRACT
     }));
     for (const [ruta, accion, limite, status] of [
         ['register', 'registrar', registro, 202], ['verify-email', 'verificar', verificacion, 201],

@@ -1,5 +1,12 @@
 # Historial de versiones
 
+## Titularidad para la feria del 3 de diciembre de 2026
+
+- Padrón independiente con DNI protegido, contacto autorizado para el modo real y vinculación por el OTP vigente.
+- Registro, login y recuperación alineados entre web, Android, monolito y Auth. Recuperación al correo verificado con revocación de sesiones anteriores.
+- Gestión de padrón con 2FA administrativo, auditoría y DNI enmascarado.
+- Migración 016, reinicio sintético local con respaldo restaurable y procedimiento para Ubuntu Server.
+
 ## Integraciones de Hidro-Mejora 1.2.4
 
 - HidroBot pide orientación directa a GroqCloud, traduce las referencias de evidencia en el backend y usa el catálogo oficial si la respuesta contiene referencias internas.

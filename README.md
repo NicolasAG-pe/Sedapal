@@ -62,3 +62,7 @@ La integración PostgreSQL y las pruebas E2E requieren recursos aislados y activ
 - OTP/outbox, 2FA, recuperación de clave y push requieren configuración y habilitación específicas; su presencia en el código no implica que estén activos en Docker o producción.
 - La documentación no certifica una nueva APK publicada ni el estado actual de los despliegues en Render, Vercel o Neon.
 - La [ejecución CI documentada](https://github.com/NicolasAG-pe/Sedapal/actions/runs/43121800154) corresponde al commit integrado indicado en [CI](docs/CI.md); no valida por sí sola producción.
+
+### Titularidad para la feria
+
+[Datos de demostración, padrón, pruebas y despliegue en Ubuntu Server](docs/TITULARIDAD-FERIA.md).

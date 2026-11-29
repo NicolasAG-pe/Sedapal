@@ -3,6 +3,7 @@
 // Sin AUTH_SERVICE_URL no cambia el monolito. Nunca hay fallback tras un fallo.
 function isAuthRoute(method, pathname) {
     if (/^\/api\/auth(?:\/|$)/i.test(pathname)) return true;
+    if (/^\/api\/admin\/padron(?:\/[^/]+(?:\/auditoria)?)?\/?$/i.test(pathname)) return true;
     if (['GET', 'HEAD'].includes(method) && /^\/api\/(?:me\/perfil|perfil\/[^/]+)\/?$/i.test(pathname)) return true;
     return method === 'PATCH' && /^\/api\/admin\/(?:usuarios\/[^/]+\/estado|suministros\/[^/]+\/ubicacion)\/?$/i.test(pathname);
 }

@@ -2,11 +2,11 @@
 
 Generado por `node scripts/test-catalog.cjs --write`. Clasificación revisada para listas explícitas; señales estáticas fuera de ellas no acreditan ejecución.
 
-122 archivos (incluye helpers). Duplicados exactos: 0. Sin entrada npm histórica directa: 70. Ver JSON para imports, variables, referencias y scripts. Los hashes detectan deriva de contenido.
+124 archivos (incluye helpers). Duplicados exactos: 0. Sin entrada npm histórica directa: 72. Ver JSON para imports, variables, referencias y scripts. Los hashes detectan deriva de contenido.
 
 | Archivo | Tipo | Grupo nuevo | Requisitos | Riesgo |
 |---|---|---|---|---|
-| `Backend/test/android-session.cjs` | integracion | fuera por defecto | Node22, jsonwebtoken, PostgreSQL sintetico/fixture | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
+| `Backend/test/android-session.cjs` | integracion | integration | Node22, jsonwebtoken, PostgreSQL sintetico/fixture | opt-in: crea bases hijas y modifica exclusivamente fixtures PG18 |
 | `Backend/test/auth-gateway.test.cjs` | unitaria | unit | Node22, express | revisada: mocks/archivos temporales/loopback; guard de red |
 | `Backend/test/auth-service-postgres.cjs` | integracion | integration | Node22, jsonwebtoken, otpauth, PostgreSQL sintetico/fixture | opt-in: crea bases hijas y modifica exclusivamente fixtures PG18 |
 | `Backend/test/auth-service.test.cjs` | unitaria | unit | Node22, jsonwebtoken | revisada: mocks/archivos temporales/loopback; guard de red |
@@ -63,6 +63,8 @@ Generado por `node scripts/test-catalog.cjs --write`. Clasificación revisada pa
 | `Backend/test/services-smoke.cjs` | integracion | fuera por defecto | Node22, pngjs, ws, herramientas opt-in indicadas en fuente | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
 | `Backend/test/start-postgres.cjs` | integracion | fuera por defecto | Node22, PostgreSQL sintetico/fixture | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
 | `Backend/test/start.test.cjs` | unitaria | unit | Node22 | revisada: mocks/archivos temporales/loopback; guard de red |
+| `Backend/test/supply-ownership-fixture.cjs` | helper | fuera por defecto | Node22 | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
+| `Backend/test/supply-ownership-postgres.cjs` | integracion | integration | Node22, otpauth, PostgreSQL sintetico/fixture | opt-in: crea bases hijas y modifica exclusivamente fixtures PG18 |
 | `Backend/test/totp-crypto.test.js` | unitaria | unit | Node22 | revisada: mocks/archivos temporales/loopback; guard de red |
 | `Backend/test/totp-key-rotation.cjs` | integracion | fuera por defecto | Node22, PostgreSQL sintetico/fixture | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
 | `Backend/test/two-factor-admin.cjs` | integracion | fuera por defecto | Node22, otpauth, PostgreSQL sintetico/fixture | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
@@ -129,4 +131,4 @@ Generado por `node scripts/test-catalog.cjs --write`. Clasificación revisada pa
 | `scripts/test/visual-checks.cjs` | E2E/navegador | fuera por defecto | Node22 | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
 | `scripts/test/yape-pilot-flow.cjs` | E2E/navegador | fuera por defecto | Node22 | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
 
-Alias conservado: yape-pilot-flow → payment-audit-flow. Solapamientos de scripts y referencias sin entrada directa se detallan en JSON; no se consideran helpers huérfanos automáticamente. Las pruebas manuales/dispositivo y live no se incluyen en npm test ni CI mínimo. No se eliminó ni reescribió ninguna prueba previa.
+Alias conservado: yape-pilot-flow → payment-audit-flow. Solapamientos de scripts y referencias sin entrada directa se detallan en JSON; no se consideran helpers huérfanos automáticamente. Las pruebas manuales/dispositivo y live no se incluyen en npm test ni CI mínimo. El inventario refleja los fixtures y las pruebas de cada avance.

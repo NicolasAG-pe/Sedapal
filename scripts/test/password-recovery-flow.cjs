@@ -6,7 +6,8 @@ const { test } = require("node:test"),
   http = require("node:http");
 const {
   chromium,
-} = require("../../artifacts/vercel-validation/tools/node_modules/playwright");
+} = require(process.env.HIDRO_PLAYWRIGHT_MODULE || "../../artifacts/vercel-validation/tools/node_modules/playwright");
+const { authorizeSupply, dniFor } = require("../../Backend/test/supply-ownership-fixture.cjs");
 const { iniciar } = require("../../Backend/test/email-api.cjs"),
   fixture = require("../../Backend/test/password-recovery-fixture.cjs");
 const { buildWeb } = require("../build-web");
@@ -96,8 +97,11 @@ test(
       const base = "http://localhost:" + server.address().port;
       browser = await chromium.launch({
         headless: true,
-        args: ["--no-sandbox"],
+        executablePath: process.env.HIDRO_CHROMIUM_EXECUTABLE,
+        args: ["--no-sandbox", "--disable-background-networking"],
       });
+      const restrict = context => context.route("**/*", route =>
+        new URL(route.request().url()).origin === base ? route.continue() : route.abort("blockedbyclient"));
       let index = 4000;
       async function account(admin = false) {
         const a = ctx.registro(++index);
@@ -109,7 +113,7 @@ test(
               201,
             )
           ).data;
-        let factor = "";
+        let factor = "", loginFactor = "";
         if (admin) {
           await ctx.db.query(
             "UPDATE usuarios SET rol='admin' WHERE id_usuario=$1",
@@ -151,8 +155,9 @@ test(
             }).generate(),
           });
           factor = data.codigos_recuperacion[0];
+          loginFactor = data.codigos_recuperacion[1];
         }
-        return { ...a, factor };
+        return { ...a, factor, loginFactor };
       }
       const a = await account(),
         adm = await account(true);
@@ -168,10 +173,12 @@ test(
               viewport: { width, height },
             }),
             p = await context.newPage();
+          await restrict(context);
           p.on("pageerror", (e) => errors.push(e.message));
           await p.goto(base + (isAdmin ? "/admin/" : ""));
           await p.locator(isAdmin ? "#admin-forgot" : "#forgot-link").click();
-          await p.locator("#recovery-email").waitFor();
+          const recoveryField = isAdmin ? "#recovery-email" : "#recovery-supply";
+          await p.locator(recoveryField).waitFor();
           await p.screenshot({
             path: path.join(
               out,
@@ -185,14 +192,14 @@ test(
               () => document.documentElement.scrollWidth <= innerWidth + 1,
             ),
           );
-          const box = await p.locator("#recovery-email").boundingBox();
+          const box = await p.locator(recoveryField).boundingBox();
           assert.ok(box.width >= 220, "campo legible");
           await p.locator("#recovery-back").click();
           await context.close();
         }
       }
       ok(
-        "10 pantallas de correo: 5 resoluciones × cliente/Admin, sin desbordamiento y campos legibles",
+        "10 pantallas de recuperación: 5 resoluciones × cliente/Admin, sin desbordamiento y campos legibles",
       );
       for (const [isAdmin, account] of [
         [false, a],
@@ -204,10 +211,15 @@ test(
               : { width: 390, height: 844 },
           }),
           p = await context.newPage();
+        await restrict(context);
         p.on("pageerror", (e) => errors.push(e.message));
         await p.goto(base + (isAdmin ? "/admin/" : ""));
         await p.locator(isAdmin ? "#admin-forgot" : "#forgot-link").click();
-        await p.locator("#recovery-email").fill(account.correo);
+        if (isAdmin) await p.locator("#recovery-email").fill(account.correo);
+        else {
+          await p.locator("#recovery-supply").fill(account.numero_suministro);
+          await p.locator("#recovery-dni").fill(account.dni);
+        }
         // Pérdida de respuesta: el servidor sí procesa; el reintento debe conservar UUID.
         let lost = false;
         await p.route("**/password-recovery/request", async (route) => {
@@ -297,13 +309,64 @@ test(
           },
           isAdmin ? 202 : 200,
         );
-        if (isAdmin) assert.equal(login.data.estado, "segundo_factor");
+        if (isAdmin) {
+          assert.equal(login.data.estado, "segundo_factor");
+          await p.locator("#admin-supply").fill(account.numero_suministro);
+          await p.locator("#admin-password").fill("NuevaFixture987");
+          await p.locator("#admin-login-submit").click();
+          await p.locator("#two-factor-login-code").fill(account.loginFactor);
+          await p.locator("#two-factor-login button[type=submit]").click();
+          await p.locator('[data-sec="admin-padron"]').click();
+          const row = p.locator("#padron-rows tr").filter({ hasText: a.numero_suministro });
+          await row.waitFor();
+          assert.match(await row.textContent(), /••••••••.*Registrado/);
+          await row.getByRole("button", { name: "Historial" }).click();
+          await p.getByText("Cuenta vinculada", { exact: false }).waitFor();
+          ok("Admin abrió el padrón con 2FA, DNI enmascarado e historial de vinculación");
+        } else {
+          await p.locator("#suministro").fill(account.numero_suministro);
+          await p.locator("#login-dni").fill("00000001");
+          await p.locator("#password").fill("NuevaFixture987");
+          await p.locator("#btn-login").click();
+          await p.getByText("Datos de acceso incorrectos.").waitFor();
+          await p.locator("#login-dni").fill(account.dni);
+          await p.locator("#btn-login").click();
+          await p.locator("#view-dashboard.active").waitFor();
+          await p.locator("#btn-logout").dispatchEvent("click");
+          await p.locator("#login-form").waitFor();
+          ok("Cliente rechazó DNI incorrecto, inició sesión y cerró la sesión");
+        }
         ok(
           (isAdmin ? "Admin con 2FA" : "Cliente") +
             ": código incorrecto, respuesta perdida idempotente, contraseña validada, sesión no automática y login normal",
         );
         await context.close();
       }
+      const supply = "980090095";
+      await authorizeSupply(ctx.db, supply);
+      const signUpContext = await browser.newContext();
+      await restrict(signUpContext);
+      const signUp = await signUpContext.newPage();
+      signUp.on("pageerror", error => errors.push(error.message));
+      await signUp.goto(base);
+      await signUp.locator("#show-register").click();
+      const address = "asistente-feria@example.invalid";
+      await signUp.locator("#reg-suministro").fill(supply);
+      await signUp.locator("#reg-dni").fill(dniFor(supply));
+      await signUp.locator("#reg-correo").fill(address);
+      await signUp.locator("#reg-pass").fill("FixtureFerias87");
+      await signUp.locator("#reg-pass2").fill("FixtureFerias87");
+      await signUp.locator("#btn-register").click();
+      await signUp.locator("#verify-code").waitFor();
+      await ctx.drain();
+      await signUp.locator("#verify-code").fill(ctx.codigo(address));
+      await signUp.locator("#btn-verify-email").click();
+      await signUp.locator("#view-dashboard.active").waitFor();
+      const storage = await signUp.evaluate(() =>
+        JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage)]));
+      assert.ok(!storage.includes(dniFor(supply)) && !storage.includes("FixtureFerias87"));
+      await signUpContext.close();
+      ok("Registro real de interfaz con DNI y correo elegido, OTP simulado y sesión automática");
       assert.deepEqual(errors, []);
       ok(
         "Sin errores JavaScript; secretos de recuperación ausentes de Web Storage",
