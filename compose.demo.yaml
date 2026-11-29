@@ -1,9 +1,11 @@
+# Identidad técnica heredada para conservar la base y el volumen existentes.
 name: hidro-feria-titularidad-2026
 services:
   db:
     image: postgres:18
     pull_policy: never
-    container_name: hidro-feria-titularidad-db-2026
+    container_# Identidad técnica heredada para conservar la base y el volumen existentes.
+name: hidro-feria-titularidad-db-2026
     labels:
       pe.hidromejora.purpose: titularidad-feria-local-2026
     environment:

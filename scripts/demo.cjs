@@ -151,12 +151,50 @@ function backup(dir, env) {
     return { sha256, bytes: dump.length, verificationDb, restored };
 }
 
+const owners = ['Juan Pérez', 'María López', 'Carlos Ruiz', 'Ana Torres', 'Luis García',
+    'Rosa Díaz', 'Pedro Castro', 'Elena Ramos', 'Miguel Vega', 'Lucía Rojas'];
+
+function updateOwners(env, pairsFile) {
+    const info = fs.lstatSync(pairsFile);
+    assert.ok(info.isFile() && info.uid === process.getuid() && (info.mode & 0o077) === 0,
+        'La tabla de pares debe ser un archivo privado del operador.');
+    const [header, ...rows] = fs.readFileSync(pairsFile, 'utf8').trimEnd().split('\n');
+    assert.ok(header === 'suministro\tdni' && rows.length === owners.length &&
+        rows.every(row => /^[0-9]{9}\t[0-9]{8}$/.test(row)), 'La tabla no contiene los diez pares esperados.');
+    assert.equal(new Set(rows.map(row => row.slice(0, 9))).size, owners.length);
+    const ownership = createSupplyOwnership(env);
+    const changes = rows.map((row, index) => {
+        const [supply, dni] = row.split('\t');
+        const digest = ownership.digest(supply, dni).toString('hex');
+        return '(' + [quoted(supply), "decode('" + digest + "', 'hex')", quoted(owners[index])].join(',') + ')';
+    });
+    const count = runSql(`BEGIN;
+        SET LOCAL lock_timeout='3s';
+        ${guard(env)}
+        CREATE TEMP TABLE nombres (suministro text PRIMARY KEY, dni_hmac bytea, titular text) ON COMMIT DROP;
+        INSERT INTO nombres VALUES ${changes.join(',')};
+        LOCK TABLE public.padron_suministros IN SHARE ROW EXCLUSIVE MODE;
+        DO $$ BEGIN
+            IF (SELECT count(*) FROM public.padron_suministros p JOIN nombres n
+                ON p.numero_suministro=n.suministro AND p.dni_hmac=n.dni_hmac WHERE p.sintetico) <> 10
+            THEN RAISE EXCEPTION 'El padrón no coincide con los diez pares privados'; END IF;
+        END $$;
+        WITH cambios AS (
+            UPDATE public.padron_suministros p SET titular=n.titular FROM nombres n
+            WHERE p.numero_suministro=n.suministro AND p.titular IS DISTINCT FROM n.titular
+            RETURNING p.numero_suministro
+        ), auditoria AS (
+            INSERT INTO public.padron_auditoria(numero_suministro,accion,cambios)
+            SELECT numero_suministro,'edicion',ARRAY['titular'] FROM cambios
+            RETURNING 1
+        ) SELECT count(*) FROM auditoria;
+        COMMIT;`);
+    console.log('Diez pares comprobados. Titulares actualizados: ' + count + '.');
+}
+
 function generate() {
     const districts = ['Ate', 'Comas', 'Rímac', 'Independencia', 'Los Olivos', 'San Luis',
         'El Agustino', 'Chorrillos', 'Breña', 'Pueblo Libre'];
-    const given = ['Iria', 'Dámaso', 'Liria', 'Amaro', 'Nélida', 'Bastián', 'Alodia', 'Silvio', 'Iliana', 'Elian'];
-    const surname = ['Valdeolmo', 'Casaluza', 'Miralinde', 'Solbravio', 'Pradovela',
-        'Lunaverde', 'Montelumbre', 'Ventaclara', 'Alborlino', 'Riomanso'];
     const numbers = new Set([admin, '100000001', '100000002']);
     const ids = new Set();
     function unique(set, min, max) {
@@ -169,7 +207,7 @@ function generate() {
     return districts.map((district, i) => ({
         supply: unique(numbers, 100000000, 1000000000),
         dni: unique(ids, 10000000, 100000000),
-        owner: given[i] + ' ' + surname[i],
+        owner: owners[i],
         district,
         zone: 'Sector demostrativo ' + (i + 1),
         consumption: 9 + i
@@ -222,7 +260,7 @@ function reset(dir, env) {
         ) INSERT INTO public.suministros(numero_suministro,id_usuario) SELECT '${admin}',id_usuario FROM u;
         ${statements.join('\n')}
         INSERT INTO public.pagos(id_recibo,monto,metodo,codigo_operacion,fecha_pago)
-            SELECT id_recibo,monto,'Ventanilla','FERIA-'||id_recibo,fecha_vencimiento-2
+            SELECT id_recibo,monto,'Ventanilla','DEMO-'||id_recibo,fecha_vencimiento-2
             FROM public.recibos WHERE estado='Pagado';
         DO $$ BEGIN
             IF (SELECT count(*) FROM public.padron_suministros WHERE sintetico AND habilitado AND contacto_autorizado IS NULL)<>10
@@ -241,14 +279,17 @@ function reset(dir, env) {
 }
 
 try {
-    const [command, privateDir] = process.argv.slice(2);
-    assert.ok(['prepare', 'reset', 'prepare-tests'].includes(command) && privateDir && path.isAbsolute(privateDir),
-        'Indica prepare, reset o prepare-tests y la ruta absoluta del directorio privado.');
+    const [command, privateDir, pairsFile] = process.argv.slice(2);
+    assert.ok(['prepare', 'reset', 'prepare-tests', 'nombres'].includes(command) && privateDir && path.isAbsolute(privateDir),
+        'Indica prepare, reset, prepare-tests o nombres y la ruta absoluta del directorio privado.');
     const env = privateConfig(privateDir);
     checkTarget();
     if (command === 'prepare') prepare(env);
     else if (command === 'prepare-tests') prepareTests(env);
-    else reset(privateDir, env);
+    else if (command === 'nombres') {
+        assert.ok(pairsFile && path.isAbsolute(pairsFile), 'Falta la ruta absoluta de la tabla privada.');
+        updateOwners(env, pairsFile);
+    } else reset(privateDir, env);
 } catch (error) {
     console.error(error.message);
     process.exitCode = 1;

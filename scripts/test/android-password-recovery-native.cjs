@@ -58,7 +58,7 @@ module.exports = async function ({
     return d;
   }
   const id = crypto.randomUUID();
-  await post("request", { solicitud_id: id, correo: a.correo }, 202);
+  await post("request", { solicitud_id: id, numero_suministro: a.numero_suministro, dni: a.dni }, 202);
   await recovery.drain();
   const grant = await post("verify", {
     solicitud_id: id,
@@ -140,7 +140,8 @@ module.exports = async function ({
     ),
   );
   screenshot("android-after-forgot");
-  await p.locator("#recovery-email").fill(a.correo);
+  await p.locator("#recovery-supply").fill(a.numero_suministro);
+  await p.locator("#recovery-dni").fill(a.dni);
   screenshot("android-recovery-email");
   await p.locator("#recovery-request button").click();
   await p.locator("#recovery-verify").waitFor({ state: "visible" });
@@ -179,6 +180,7 @@ module.exports = async function ({
     401,
   );
   await p.locator("#suministro").fill(a.numero_suministro);
+  await p.locator("#login-dni").fill(a.dni);
   await p.locator("#password").fill(final);
   await p.locator("#btn-login").click();
   await dashboard(a.numero_suministro);

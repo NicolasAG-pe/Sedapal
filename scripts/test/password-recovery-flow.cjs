@@ -6,7 +6,7 @@ const { test } = require("node:test"),
   http = require("node:http");
 const {
   chromium,
-} = require(process.env.HIDRO_PLAYWRIGHT_MODULE || "../../artifacts/vercel-validation/tools/node_modules/playwright");
+} = require(process.env.HIDRO_PLAYWRIGHT_MODULE || 'playwright');
 const { authorizeSupply, dniFor } = require("../../Backend/test/supply-ownership-fixture.cjs");
 const { iniciar } = require("../../Backend/test/email-api.cjs"),
   fixture = require("../../Backend/test/password-recovery-fixture.cjs");

@@ -8,7 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { buildWeb } = require('../build-web');
 const root = path.resolve(__dirname, '../..');
-const { chromium } = require(process.env.HIDRO_PLAYWRIGHT_MODULE || path.join(root, 'artifacts/vercel-validation/tools/node_modules/playwright'));
+const { chromium } = require(process.env.HIDRO_PLAYWRIGHT_MODULE || 'playwright');
 const origin = 'https://profile.test';
 const api = 'https://api.profile.test';
 const profile = { correo: 'perfil@fixture.invalid', numero_suministro: '900000002', fecha_registro: '2026-10-01T12:00:00Z' };
@@ -18,7 +18,7 @@ before(async () => {
   fs.mkdirSync(staging, { recursive: true });
   runtime = fs.mkdtempSync(path.join(staging, 'runtime-'));
   buildWeb('android', { API_BASE_URL: api }, runtime);
-  browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+  browser = await chromium.launch({ headless: true, executablePath: process.env.HIDRO_CHROMIUM_EXECUTABLE, args: ['--no-sandbox'] });
 });
 after(async () => { if (browser) await browser.close(); });
 
@@ -58,6 +58,7 @@ async function fixture(t, hash = 'inicio') {
   });
   await page.goto(origin + '/#' + hash);
   await page.locator('#suministro').fill(profile.numero_suministro);
+  await page.locator('#login-dni').fill(profile.numero_suministro.slice(1));
   await page.locator('#password').fill('Fixture123');
   await page.locator('#btn-login').click();
   await page.waitForFunction(() => document.getElementById('view-dashboard').classList.contains('active') && document.getElementById('stat-debt').textContent === 'S/ 0.00');

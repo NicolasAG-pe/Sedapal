@@ -22,7 +22,7 @@ module.exports=async function({ctx,getPage,restart,until,ok,screenshot,login,das
  ok('2FA Android: activación QR/TOTP y recuperación, sin secreto ni códigos en WebStorage; JWT cifrado');
  await page().locator('#two-factor-close').click();await logout();await restart();
  assert.equal(await page().locator('#two-factor-codes-list').textContent(),'');
- await page().locator('#suministro').fill(a.numero_suministro);await page().locator('#password').fill(a.password);await page().locator('#btn-login').click();
+ await page().locator('#suministro').fill(a.numero_suministro);await page().locator('#login-dni').fill(a.dni);await page().locator('#password').fill(a.password);await page().locator('#btn-login').click();
  await until(()=>page().evaluate(()=>!document.getElementById('two-factor-login').hidden),'segundo factor requerido');
  assert.ok(!await page().evaluate(async()=>(await HMNativeState.readSession()).token));
  assert.equal(await page().evaluate(()=>document.getElementById('view-dashboard').classList.contains('active')),false);

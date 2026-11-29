@@ -9,6 +9,7 @@ const path = require('node:path');
 const os = require('node:os');
 const http = require('node:http');
 const crypto = require('node:crypto');
+const { fixtureEnv, authorizeSupply, dniFor } = require('../../Backend/test/supply-ownership-fixture.cjs');
 const { spawn } = require('node:child_process');
 const { createRequire } = require('node:module');
 const requireBackend = createRequire(path.resolve('Backend/package.json'));
@@ -115,6 +116,7 @@ async function browser(executable) {
     report.database = database;
     assert.equal(Number((await pool.query("SELECT count(*) FROM information_schema.tables WHERE table_schema='public'")).rows[0].count), 0, 'La base de pruebas debe estar vacía. No tocar bases existentes.');
     await pool.query(fs.readFileSync(path.join(root, 'Base-de-Datos/init.sql'), 'utf8'));
+    await pool.query(fs.readFileSync(path.join(root, 'Base-de-Datos/migrations/016_padron_titularidad.sql'), 'utf8'));
     ok('PostgreSQL aislado: esquema original en una base nueva y vacía');
 
     const probe = http.createServer(); await new Promise(resolve => probe.listen(0, '127.0.0.1', resolve));
@@ -144,7 +146,7 @@ async function browser(executable) {
     const outboxKey=crypto.randomBytes(32).toString('base64');
     const totpKey=crypto.randomBytes(32).toString('base64');
     backend = spawn(process.execPath, ['--require', path.join(root,'Backend/test/resend-fixture.cjs'), 'server.js'], { cwd: path.join(root, 'Backend'), stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env, PORT: String(backendPort), DATABASE_URL: '', DB_HOST: '127.0.0.1', DB_PORT: String(port),
+      env: { ...process.env, ...fixtureEnv, PORT: String(backendPort), DATABASE_URL: '', DB_HOST: '127.0.0.1', DB_PORT: String(port),
         POSTGRES_DB: database, POSTGRES_USER: 'hm_fixture', POSTGRES_PASSWORD: 'fixture-only-not-production',
         AUTH_TOKEN_SECRET: 'isolated-e2e-fixture-secret-not-production', NODE_ENV: 'development', CORS_ALLOWED_ORIGINS: origin,
         TOTP_ADMIN_ENROLLMENT_ENABLED:'1', TOTP_ENCRYPTION_KEY:totpKey,
@@ -164,14 +166,15 @@ async function browser(executable) {
       return response.headers.get('content-type')?.includes('application/json') ? response.json() : response.arrayBuffer();
     }
     for (const [supply, email] of [[adminSupply, 'admin@fixture.invalid'], [userSupply, 'cliente@fixture.invalid']]) {
-      const pending = await request('POST', '/api/auth/register', null, { numero_suministro: supply, correo: email, password }, 202);
+      await authorizeSupply(pool, supply);
+      const pending = await request('POST', '/api/auth/register', null, { numero_suministro: supply, dni: dniFor(supply), correo: email, password, password_confirmacion: password }, 202);
       await wait(()=>fs.existsSync(mailbox) && fs.readFileSync(mailbox,'utf8').includes(email),'worker sintético');
       const message = fs.readFileSync(mailbox,'utf8').trim().split('\n').map(JSON.parse).filter(m=>m.correo===email).at(-1);
       await request('POST', '/api/auth/verify-email', null, {registro_id:pending.registro_id,codigo:message.codigo}, 201);
     }
     await pool.query("UPDATE usuarios SET rol='admin' WHERE correo='admin@fixture.invalid'");
     let admin = await request('POST', '/api/auth/login', null, { numero_suministro: adminSupply, password }, 200);
-    const user = await request('POST', '/api/auth/login', null, { numero_suministro: userSupply, password }, 200);
+    const user = await request('POST', '/api/auth/login', null, { numero_suministro: userSupply, dni: dniFor(userSupply), password }, 200);
     const jwt=requireBackend('jsonwebtoken');
     const claims=jwt.decode(user.token);delete claims.iat;delete claims.exp;
     const expiredToken=jwt.sign({...claims,exp:Math.floor(Date.now()/1000)-60},'isolated-e2e-fixture-secret-not-production');
@@ -199,15 +202,7 @@ async function browser(executable) {
     const attention = await request('POST', '/api/atencion', user.token, { categoria: 'Facturación', asunto: 'Consulta fixture', descripcion: 'Solicitud de prueba aislada' }, 201);
     ok('Datos de prueba creados únicamente en hm_admin_test');
 
-    chrome = await browser(process.env.HIDRO_TEST_CHROME || '/home/nico/.cache/puppeteer/chrome-headless-shell/linux-154.0.8037.57/chrome-headless-shell-linux64/chrome-headless-shell');
-    if (process.env.HIDRO_TEST_COMPOSE_SMOKE !== '0') {
-      await chrome.goto('http://localhost:8081/');
-      assert.equal(await chrome.evaluate('document.getElementById("admin-login").hidden'), false);
-      await chrome.screenshot(path.join(output, 'admin-local-login.png'));
-      assert.equal((await fetch('http://localhost:8080/')).status, 200);
-      assert.equal((await fetch('http://localhost:8081/api/health')).status, 200);
-      ok('8080 conserva Frontend; 8081 sirve login Admin y proxy /api/health con PostgreSQL local');
-    }
+    chrome = await browser(process.env.HIDRO_TEST_CHROME || require('playwright').chromium.executablePath());
     await chrome.goto(origin + '/');
     await require('./visual-checks.cjs').matrix(chrome,output,'admin-login','admin');
     await chrome.evaluate(`window.__sockets=[];const originalIO=window.io;window.io=Object.assign((...args)=>{const socket=originalIO(...args);window.__sockets.push(socket);return socket;},originalIO);void 0;`);

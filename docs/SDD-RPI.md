@@ -14,4 +14,4 @@ Las carpetas de especificaciones conservan la evidencia y las tareas de sus avan
 
 ## Titularidad de suministros · SDD 009
 
-[Requisitos, diseño y validación](../specs/009-titularidad-suministros/spec.md). El avance de feria usa una rama local y PostgreSQL aislado conforme a la autorización de esta entrega.
+[Requisitos, diseño y validación](../specs/009-titularidad-suministros/spec.md). El avance de demostración usa una rama local y PostgreSQL aislado conforme a la autorización de esta entrega.

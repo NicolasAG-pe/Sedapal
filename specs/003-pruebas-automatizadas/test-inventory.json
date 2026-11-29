@@ -1531,7 +1531,7 @@
     },
     {
       "path": "Backend/test/services-fixture.cjs",
-      "sha256": "80b8b0e93f0c144b75043234d221ef3afe1784c4823cf8363e2c5ca6af6df32e",
+      "sha256": "22c0d123491c80149ac9a05de285daef81f3dd67b471ff5cd30d8c612ca545ba",
       "type": "helper",
       "group": null,
       "nodeTest": false,
@@ -1544,7 +1544,8 @@
         "node:crypto",
         "pg",
         "../outbox-crypto",
-        "../password-recovery-crypto"
+        "../password-recovery-crypto",
+        "../supply-ownership"
       ],
       "environmentNames": [],
       "legacyNpm": [],
@@ -1579,7 +1580,7 @@
     },
     {
       "path": "Backend/test/services-smoke.cjs",
-      "sha256": "ac245d9ee5dccb3eccf08f93ce55b1e1ec47cf557aa198d45122c886db9667f5",
+      "sha256": "5cbb8dfc64632512a911a103101f5374a24c840abf4f96ed27f547b2596c342a",
       "type": "integracion",
       "group": null,
       "nodeTest": false,
@@ -1592,15 +1593,24 @@
       "dependencies": [
         "node:assert/strict",
         "node:http",
+        "node:fs",
         "node:crypto",
         "node:child_process",
         "node:timers/promises",
         "pngjs",
         "ws",
         "../../Frontend/assets/vendor/socket.io.min.js",
-        "./test/services-fixture.cjs"
+        "node:module"
       ],
-      "environmentNames": [],
+      "environmentNames": [
+        "HIDRO_SMOKE_ADMIN_PORT",
+        "HIDRO_SMOKE_CONTEXT",
+        "HIDRO_SMOKE_ENV",
+        "HIDRO_SMOKE_KUBECONFIG",
+        "HIDRO_SMOKE_NAMESPACE",
+        "HIDRO_SMOKE_PROJECT",
+        "HIDRO_SMOKE_WEB_PORT"
+      ],
       "legacyNpm": [],
       "referencedBy": [],
       "risk": "NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso"
@@ -1678,6 +1688,10 @@
         "Backend/test/auth-service.test.cjs",
         "Backend/test/email-api.cjs",
         "Backend/test/supply-ownership-postgres.cjs",
+        "scripts/test/admin-e2e.cjs",
+        "scripts/test/android-otp-native.cjs",
+        "scripts/test/android-transition.cjs",
+        "scripts/test/client-checks.cjs",
         "scripts/test/password-recovery-flow.cjs"
       ],
       "risk": "NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso"
@@ -1915,13 +1929,15 @@
     },
     {
       "path": "scripts/test/admin-e2e.cjs",
-      "sha256": "66fc2b0203e3e55ce0284d5bc8619e495308e3ed8f460a528f39707feff5d68a",
+      "sha256": "6303974505d7038d94ad03aea32ef8c05740f8522c616222e5113f0d5e9083fd",
       "type": "E2E/navegador",
       "group": null,
       "nodeTest": false,
       "requirements": [
         "Node22",
-        "PostgreSQL sintetico/fixture"
+        "playwright",
+        "PostgreSQL sintetico/fixture",
+        "Playwright/Chromium externo al lockfile"
       ],
       "dependencies": [
         "node:assert/strict",
@@ -1930,8 +1946,10 @@
         "node:os",
         "node:http",
         "node:crypto",
+        "../../Backend/test/supply-ownership-fixture.cjs",
         "node:child_process",
         "node:module",
+        "playwright",
         "./visual-checks.cjs",
         "../../Backend/totp-crypto",
         "./client-checks.cjs"
@@ -1939,7 +1957,6 @@
       "environmentNames": [
         "HIDRO_EMAIL_TEST_DB_PORT",
         "HIDRO_TEST_CHROME",
-        "HIDRO_TEST_COMPOSE_SMOKE",
         "HIDRO_TEST_DB_PORT",
         "HIDRO_TEST_DOUBLE_SUBMIT",
         "HIDRO_TEST_REPORT_DIR"
@@ -2024,7 +2041,7 @@
     },
     {
       "path": "scripts/test/android-otp-native.cjs",
-      "sha256": "09b3bbbd285c4f3ff9d44dbb55d49bcfbb4cdb0743fd70adb4adca6623932f44",
+      "sha256": "535ceb06dbb8bf1b3112d8eccae070fe1701d4eb03cca5e77a712b1adf3614d0",
       "type": "Android/dispositivo",
       "group": null,
       "nodeTest": false,
@@ -2034,6 +2051,7 @@
       ],
       "dependencies": [
         "node:assert/strict",
+        "../../Backend/test/supply-ownership-fixture.cjs",
         "../../Backend/outbox-crypto"
       ],
       "environmentNames": [
@@ -2047,7 +2065,7 @@
     },
     {
       "path": "scripts/test/android-password-recovery-native.cjs",
-      "sha256": "4a4fcf720e18451bb598f670480a19087d106787475ac6e3ce3950fccf00df24",
+      "sha256": "5b7fb542537280b828a557a09c469b1e2d33c53a46746bb340a5bebef8f416ff",
       "type": "Android/dispositivo",
       "group": null,
       "nodeTest": false,
@@ -2166,7 +2184,7 @@
     },
     {
       "path": "scripts/test/android-session-native.cjs",
-      "sha256": "802130ac1e20ba81b3b1e8ffb83632969722edceff33cf0bbfe4c996fd26c7d7",
+      "sha256": "7aefd92332ab7ede75cfeb7c51e496d6da67ef7e96f9f11ac5cba429772df816",
       "type": "Android/dispositivo",
       "group": null,
       "nodeTest": false,
@@ -2232,7 +2250,7 @@
     },
     {
       "path": "scripts/test/android-transition.cjs",
-      "sha256": "d4057500772ce7f7d018059bee4750e4c635728543d44b366c9e08ff2fbe0226",
+      "sha256": "9b4af02b5808fd49f2fcd871446df636f369eba1bdb0900dbedfaa6d0cffd6fb",
       "type": "E2E/navegador",
       "group": null,
       "nodeTest": true,
@@ -2253,6 +2271,7 @@
         "node:child_process",
         "../build-web",
         "../../Backend/test/email-api.cjs",
+        "../../Backend/test/supply-ownership-fixture.cjs",
         "../../Backend/email-outbox",
         "../../Backend/outbox-crypto",
         "../../Backend/totp-crypto",
@@ -2261,6 +2280,7 @@
       "environmentNames": [
         "EMAIL_OUTBOX_KEY",
         "HIDRO_2FA_SCREENSHOT",
+        "HIDRO_CHROMIUM_EXECUTABLE",
         "HIDRO_PLAYWRIGHT_MODULE",
         "TOTP_ADMIN_ENROLLMENT_ENABLED",
         "TOTP_ENCRYPTION_KEY",
@@ -2275,7 +2295,7 @@
     },
     {
       "path": "scripts/test/android-two-factor-native.cjs",
-      "sha256": "4a76c317af6719b33edfef43f1d4b74012465ccfb94efb8829cce298f3ca0d85",
+      "sha256": "755c736e9c54efd487447cc14645a9287a5bcd3fb42694ccaef8bf0e28214ca7",
       "type": "Android/dispositivo",
       "group": null,
       "nodeTest": false,
@@ -2401,7 +2421,7 @@
     },
     {
       "path": "scripts/test/client-checks.cjs",
-      "sha256": "7967704d06cb09864562fa97740b90741f6f1d025a0a674a8fbb411e2f4bf8fb",
+      "sha256": "87d43fc43bc99d8d4ef2f51d4691caab30c55082923e40b87eac6d8e4be2f197",
       "type": "helper",
       "group": null,
       "nodeTest": false,
@@ -2412,6 +2432,7 @@
         "node:assert/strict",
         "node:fs",
         "node:path",
+        "../../Backend/test/supply-ownership-fixture.cjs",
         "./visual-checks.cjs",
         "./chatbot-ui-checks.cjs"
       ],
@@ -2760,7 +2781,7 @@
     },
     {
       "path": "scripts/test/incident-tracking-flow.cjs",
-      "sha256": "38c9429791ee9842e8edec376bc636d27ec0f222ac2a12ea40857999cf660782",
+      "sha256": "974c1a946c652c7be3cf8cc6920ce22e1a777176eab1e127bd4f4408a5adfe66",
       "type": "E2E/navegador",
       "group": null,
       "nodeTest": true,
@@ -2779,6 +2800,7 @@
         "./close-native-fixture.cjs"
       ],
       "environmentNames": [
+        "HIDRO_CHROMIUM_EXECUTABLE",
         "HIDRO_PLAYWRIGHT_MODULE",
         "HIDRO_TEST_ARTIFACT_DIR",
         "HM_INCIDENT_BEFORE"
@@ -2826,7 +2848,7 @@
     },
     {
       "path": "scripts/test/password-recovery-flow.cjs",
-      "sha256": "130bb0693c16bb1038ac2103e7df37b37826b990fa0b751165aa960f83d9b663",
+      "sha256": "38717aab1706bdbdba948911535e16748769e7fbb1b43b505dd7ae64a91ae553",
       "type": "E2E/navegador",
       "group": null,
       "nodeTest": true,
@@ -2896,7 +2918,7 @@
     },
     {
       "path": "scripts/test/payment-flow.cjs",
-      "sha256": "38c9d2f5d3ecb08ec651e18831178df6bb48a5f07bd94b8696146d8152f80bc2",
+      "sha256": "09577b6a2eca427ca8c819dfa7a608b15b31a0ba8469116612b094c5661587d5",
       "type": "E2E/navegador",
       "group": null,
       "nodeTest": true,
@@ -2918,6 +2940,7 @@
         "../../Backend/test/email-schema.cjs"
       ],
       "environmentNames": [
+        "HIDRO_CHROMIUM_EXECUTABLE",
         "HIDRO_PLAYWRIGHT_MODULE",
         "HIDRO_TEST_ARTIFACT_DIR",
         "HIDRO_TEST_SIN_PILOTO",
@@ -3063,7 +3086,7 @@
     },
     {
       "path": "scripts/test/profile-navigation.test.cjs",
-      "sha256": "cc8ac63c14329e878a42044edbfc0af145cd02cb8427239272ea5fec19ef90fc",
+      "sha256": "34e7c9fa99c9d735533dcaede642d1fa89947f0ed5b73d23aa4445a950e99125",
       "type": "E2E/navegador",
       "group": null,
       "nodeTest": true,
@@ -3079,6 +3102,7 @@
         "../build-web"
       ],
       "environmentNames": [
+        "HIDRO_CHROMIUM_EXECUTABLE",
         "HIDRO_PLAYWRIGHT_MODULE"
       ],
       "legacyNpm": [],
@@ -3134,7 +3158,7 @@
     },
     {
       "path": "scripts/test/push-flow.cjs",
-      "sha256": "23567764aa4062bc93bf32df20c84fd32316c908d058ecd8382c577f0743bf0e",
+      "sha256": "3ce66c586012ed0c831f24994416087e41ee862dafecb15351f3261517a5ca01",
       "type": "E2E/navegador",
       "group": null,
       "nodeTest": true,
@@ -3150,13 +3174,15 @@
         "node:path",
         "node:http",
         "node:crypto",
-        "../../artifacts/vercel-validation/tools/node_modules/playwright",
         "../build-web",
         "../../Backend/test/email-api.cjs",
         "../../Backend/test/push-fixture.cjs",
         "./close-native-fixture.cjs"
       ],
-      "environmentNames": [],
+      "environmentNames": [
+        "HIDRO_CHROMIUM_EXECUTABLE",
+        "HIDRO_PLAYWRIGHT_MODULE"
+      ],
       "legacyNpm": [
         "test:push:e2e"
       ],
@@ -3672,6 +3698,10 @@
         "Backend/test/auth-service.test.cjs",
         "Backend/test/email-api.cjs",
         "Backend/test/supply-ownership-postgres.cjs",
+        "scripts/test/admin-e2e.cjs",
+        "scripts/test/android-otp-native.cjs",
+        "scripts/test/android-transition.cjs",
+        "scripts/test/client-checks.cjs",
         "scripts/test/password-recovery-flow.cjs"
       ],
       "managedGroup": null

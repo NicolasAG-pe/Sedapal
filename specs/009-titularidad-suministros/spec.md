@@ -1,6 +1,6 @@
 # SDD 009 · Titularidad de suministros
 
-**Alcance.** Feria del 3 de diciembre de 2026. Cliente web, runtime Capacitor, panel, monolito y Auth separado. PostgreSQL conserva las cuentas y relaciones operativas existentes al aplicar la migración. La preparación de datos de feria se ejecuta exclusivamente con el comando de laboratorio.
+**Alcance.** Exposición final de Software I del 3 de diciembre de 2026. Cliente web, runtime Capacitor, panel, monolito y Auth separado. PostgreSQL conserva las cuentas y relaciones operativas existentes al aplicar la migración. La estabilización conserva los diez pares y actualiza solo los nombres sintéticos. Las instalaciones nuevas usan una semilla que exige una base vacía.
 
 | Requisito | Implementación | Criterio de aceptación |
 |---|---|---|
@@ -8,7 +8,7 @@
 | TIT-02 · Alta y OTP | `Backend/email-registration.js` y outbox vigente | El DNI coincide y la fila está habilitada. El modo real exige el contacto autorizado. La confirmación concurrente vincula una sola cuenta. |
 | TIT-03 · Acceso y sesión | `Backend/supply-login.js`, cliente compartido y Auth | Login de usuario con suministro, DNI y contraseña. Se conserva el desafío 2FA y la revalidación JWT. Android conserva el JWT cifrado. |
 | TIT-04 · Recuperación | `Backend/password-recovery.js` y trabajador vigente | La cuenta se busca con suministro y DNI. Solo sale al correo verificado. Código y permiso expiran, son de un solo uso y el cambio revoca sesiones. |
-| TIT-05 · Operación de feria | `compose.feria.yaml` y `scripts/feria-titularidad.cjs` | Destino identificado, copia restaurada y recuentos comprobados antes de reiniciar. Carga nueva transaccional y pares privados. |
+| TIT-05 · Operación de demostración | `compose.demo.yaml` y `scripts/demo.cjs` | Destino identificado, copia restaurada y recuentos comprobados antes de reiniciar. Carga nueva transaccional y pares privados. |
 | TIT-06 · Administración | `Backend/supply-admin.js` y sección Padrón | Lectura por rol administrativo. Mutaciones con 2FA vigente. Auditoría sin valores sensibles y DNI totalmente enmascarado. |
 | TIT-07 · Rutas y clientes | Router Gateway, Auth integrado, monolito y recursos web/Capacitor | Mismo contrato público y mismas reglas en ambas composiciones. Se mantiene el encabezado OTP existente. |
 
@@ -26,4 +26,4 @@
 
 Las pruebas de integración ejecutan el monolito y el microservicio Auth sobre bases nuevas. Cubren DNI erróneo, suministro ausente, falta de contacto, concurrencia OTP, recuperación y revocación, permisos del panel, 2FA y restauración de sesión. Chromium ejecuta los formularios publicados, incluida la recuperación en cinco resoluciones. El ensayo de correo usa el trabajador real con un proveedor simulado.
 
-[Operación, despliegue y evidencia](../../docs/TITULARIDAD-FERIA.md)
+[Contrato y operación](../../docs/TITULARIDAD.md) · [Despliegue limpio](../../docs/UBUNTU.md) · [Validación de estabilización](../../docs/ESTABILIZACION.md)

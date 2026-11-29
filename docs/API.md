@@ -214,4 +214,4 @@ No hay cola persistente de eventos ni recuperación automática de cada mensaje 
 
 ## Padrón de titularidad y cambios de Auth
 
-[Contrato de registro, login, recuperación y rutas del padrón](TITULARIDAD-FERIA.md#contrato).
+[Contrato de registro, login, recuperación y rutas del padrón](TITULARIDAD.md#contrato).

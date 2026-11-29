@@ -50,6 +50,14 @@ spec:
                 secretKeyRef:
                   name: sedapal-secrets
                   key: AUTH_TOKEN_SECRET
+            - name: SUPPLY_OWNERSHIP_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: sedapal-secrets
+                  key: SUPPLY_OWNERSHIP_KEY
+                  optional: true
+            - name: SUPPLY_OWNERSHIP_DEMO
+              value: "0"
             # Cerrar altas hasta verificar esquema, trabajador y correo.
             - name: EMAIL_REGISTRATION_ENABLED
               value: "0"

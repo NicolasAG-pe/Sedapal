@@ -15,7 +15,7 @@ La disponibilidad y las pruebas de cada capacidad dependen del entorno y la conf
 - **Panel administrativo web:** interfaz independiente para la gestión administrativa.
 - **Backend/API y PostgreSQL:** API compartida, servicios de dominio y almacenamiento de datos.
 
-La presentación de feria se centra en Android y el panel administrativo web. El cliente web del repositorio se utiliza para desarrollo y pruebas.
+La presentación de demostración se centra en Android y el panel administrativo web. El cliente web del repositorio se utiliza para desarrollo y pruebas.
 
 ## Arquitectura y tecnologías
 
@@ -63,6 +63,6 @@ La integración PostgreSQL y las pruebas E2E requieren recursos aislados y activ
 - La documentación no certifica una nueva APK publicada ni el estado actual de los despliegues en Render, Vercel o Neon.
 - La [ejecución CI documentada](https://github.com/NicolasAG-pe/Sedapal/actions/runs/43121800154) corresponde al commit integrado indicado en [CI](docs/CI.md); no valida por sí sola producción.
 
-### Titularidad para la feria
+### Exposición final de Software I
 
-[Datos de demostración, padrón, pruebas y despliegue en Ubuntu Server](docs/TITULARIDAD-FERIA.md).
+[Ubuntu Server limpio, Docker Compose y Kubernetes](docs/UBUNTU.md) · [Contrato de titularidad](docs/TITULARIDAD.md) · [Estabilización y evidencia](docs/ESTABILIZACION.md).

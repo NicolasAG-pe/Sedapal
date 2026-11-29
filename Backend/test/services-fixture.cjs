@@ -5,6 +5,7 @@ const crypto = require('node:crypto');
 const { Pool } = require('pg');
 const { descifrarMensaje } = require('../outbox-crypto');
 const recovery = require('../password-recovery-crypto');
+const { createSupplyOwnership } = require('../supply-ownership');
 
 async function fixture(env = process.env, args = process.argv.slice(2)) {
     const url = new URL(env.DATABASE_URL || env.NOTIFICATIONS_DATABASE_URL);
@@ -17,6 +18,14 @@ async function fixture(env = process.env, args = process.argv.slice(2)) {
     try {
         const { rows: [target] } = await db.query('SELECT current_database() AS db,current_user AS role');
         assert.equal(target.db, 'hm_micro_lab');
+        if (name === 'padron') {
+            assert.equal(target.role, 'hm_auth');
+            const owner = createSupplyOwnership(env);
+            assert.equal(owner.demo, true);
+            await db.query(`INSERT INTO padron_suministros(numero_suministro,dni_hmac,titular,distrito,zona,sintetico)
+                VALUES($1,$2,'Ana Torres','Ate','Zona sintética',true)`, [data.supply, owner.digest(data.supply, data.dni)]);
+            return true;
+        }
         if (name === 'admin') {
             assert.equal(target.role, 'hm_auth');
             assert.match(data.supply, /^8\d{8}$/);

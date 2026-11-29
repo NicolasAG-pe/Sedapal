@@ -3,7 +3,7 @@
 const{test,before,after}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const{buildWeb}=require('../build-web'),{iniciar}=require('../../Backend/test/email-api.cjs');
 const{PNG}=require('../../Backend/node_modules/pngjs');
-const{chromium,devices}=require(process.env.HIDRO_PLAYWRIGHT_MODULE || '../../artifacts/vercel-validation/tools/node_modules/playwright');
+const{chromium,devices}=require(process.env.HIDRO_PLAYWRIGHT_MODULE || 'playwright');
 const root=path.resolve(__dirname,'../..'),out=process.env.HIDRO_TEST_ARTIFACT_DIR?path.resolve(process.env.HIDRO_TEST_ARTIFACT_DIR):path.join(root,'artifacts/pagos-pdf-120'),origin='https://localhost',api='https://api.payment.fixture.test';
 let ctx,browser,accounts=[],ip=1,runtimes={};
 before(async()=>{
@@ -19,7 +19,7 @@ before(async()=>{
   const s=(await ctx.db.query('SELECT * FROM suministros WHERE id_usuario=$1',[verified.usuario.id_usuario])).rows[0];accounts.push({...a,...s});
  }
  for(const type of ['android','admin']){runtimes[type]=fs.mkdtempSync(path.join(out,type+'-'));buildWeb(type,{API_BASE_URL:api},runtimes[type]);}
- browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+ browser=await chromium.launch({headless:true,executablePath:process.env.HIDRO_CHROMIUM_EXECUTABLE,args:['--no-sandbox']});
 });
 after(async()=>{if(browser)await browser.close();if(ctx)await ctx.close();delete process.env.PAYMENTS_MANUAL_ENABLED;delete process.env.YAPE_QR_FILE;});
 async function fixture(t,admin=false,{holdReceipts=false}={}){
@@ -40,7 +40,7 @@ async function fixture(t,admin=false,{holdReceipts=false}={}){
   await route.fulfill({status:r.status,headers:{'Content-Type':r.headers.get('content-type')||'application/json','Access-Control-Allow-Origin':origin},body});
  });
  t.after(async()=>{await c.close();assert.deepEqual(errors,[]);});await page.goto(origin);
- const a=accounts[admin?1:0];await page.locator(admin?'#admin-supply':'#suministro').fill(a.numero_suministro);await page.locator(admin?'#admin-password':'#password').fill(a.password);await page.locator(admin?'#admin-login-submit':'#btn-login').click();
+ const a=accounts[admin?1:0];await page.locator(admin?'#admin-supply':'#suministro').fill(a.numero_suministro);if(!admin)await page.locator('#login-dni').fill(a.dni);await page.locator(admin?'#admin-password':'#password').fill(a.password);await page.locator(admin?'#admin-login-submit':'#btn-login').click();
  await page.waitForFunction(a=>a?!document.getElementById('admin-panel').hidden:document.getElementById('view-dashboard').classList.contains('active'),admin);
  if(!admin){await page.waitForTimeout(900);for(const sel of ['#spot-skip-mobile','#spot-skip'])if(await page.locator(sel).isVisible())await page.locator(sel).click();}
  return{page,calls,releaseReceipts,lose:()=>lose=true};

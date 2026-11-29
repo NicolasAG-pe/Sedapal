@@ -7,7 +7,7 @@ const { test } = require("node:test"),
   crypto = require("node:crypto");
 const {
     chromium,
-  } = require("../../artifacts/vercel-validation/tools/node_modules/playwright"),
+  } = require(process.env.HIDRO_PLAYWRIGHT_MODULE || "playwright"),
   { buildWeb } = require("../build-web"),
   { iniciar } = require("../../Backend/test/email-api.cjs"),
   fixture = require("../../Backend/test/push-fixture.cjs");
@@ -103,6 +103,7 @@ test(
         ).data;
       browser = await chromium.launch({
         headless: true,
+        executablePath: process.env.HIDRO_CHROMIUM_EXECUTABLE,
         args: ["--no-sandbox"],
       });
       const context = await browser.newContext({
@@ -153,6 +154,7 @@ test(
       p.setDefaultTimeout(15000);
       await p.goto("http://localhost:" + server.address().port);
       await p.locator("#suministro").fill(account.numero_suministro);
+      await p.locator("#login-dni").fill(account.dni);
       await p.locator("#password").fill(account.password);
       await p.locator("#btn-login").click();
       await p.waitForFunction(() =>

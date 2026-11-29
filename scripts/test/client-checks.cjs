@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { authorizeSupply, dniFor } = require('../../Backend/test/supply-ownership-fixture.cjs');
 module.exports = async function ({ chrome:c, origin, output, pool, request, admin, user, password,
   adminSupply, userSupply, png, wait, pause, ok, expiredToken, mailbox }) {
   const receipt = await request('POST','/api/admin/recibos',admin.token,{numero_suministro:userSupply,
@@ -18,7 +19,7 @@ module.exports = async function ({ chrome:c, origin, output, pool, request, admi
   assert.equal(await c.evaluate('document.querySelectorAll("[id*=admin]").length'),0);
   assert.equal(await c.evaluate('document.getElementById("view-dashboard").classList.contains("active")'),false);
   async function login(supply, pass=password) {
-    await c.fill('#suministro',supply);await c.fill('#password',pass);await c.submit('#login-form');
+    await c.fill('#suministro',supply);await c.fill('#login-dni',supply.slice(1));await c.fill('#password',pass);await c.submit('#login-form');
   }
   const before=c.requests.length;
   await login(adminSupply);
@@ -157,7 +158,7 @@ module.exports = async function ({ chrome:c, origin, output, pool, request, admi
   await c.click('#btn-change-pass');await c.fill('#pass-actual',password);await c.fill('#pass-nueva','ClienteNuevo123');await c.fill('#pass-confirm','ClienteNuevo123');await c.submit('#pass-form');
   await wait(()=>c.evaluate('!document.getElementById("view-dashboard").classList.contains("active")'),'cambio de contraseña revoca la sesión');
   await wait(()=>c.evaluate('__sockets.filter(s=>s.connected).length===0'),'socket revocado por cambio de contraseña');
-  await request('POST','/api/auth/login',null,{numero_suministro:userSupply,password},401);
+  await request('POST','/api/auth/login',null,{numero_suministro:userSupply,dni:userSupply.slice(1),password},401);
   await login(userSupply,'ClienteNuevo123');
   await wait(()=>c.evaluate('document.getElementById("view-dashboard").classList.contains("active")'),'nuevo login con contraseña cambiada');
   await wait(()=>c.evaluate('__sockets.filter(s=>s.connected).length===1'),'una conexión tras nuevo login');
@@ -176,7 +177,9 @@ module.exports = async function ({ chrome:c, origin, output, pool, request, admi
   ok('Cliente: logout limpia datos/fotos/formularios/token/socket; respuesta tardía y hash no reabren la sesión');
   await c.click('#show-register');
   await require('./visual-checks.cjs').matrix(c,output,'client-register','client');
-  for(const [id,value] of Object.entries({'reg-correo':'registro@fixture.invalid','reg-suministro':'900000003','reg-pass':password,'reg-pass2':password}))await c.fill('#'+id,value);
+  const newSupply = '900000003';
+  await authorizeSupply(pool, newSupply);
+  for(const [id,value] of Object.entries({'reg-correo':'registro@fixture.invalid','reg-suministro':newSupply,'reg-dni':dniFor(newSupply),'reg-pass':password,'reg-pass2':password}))await c.fill('#'+id,value);
   await c.submit('#register-form');
   await wait(()=>c.evaluate('!document.getElementById("verify-email-form").hidden'),'pantalla de verificación');
   assert.equal(Number((await pool.query("SELECT count(*) AS n FROM usuarios WHERE correo='registro@fixture.invalid'")).rows[0].n),0);
