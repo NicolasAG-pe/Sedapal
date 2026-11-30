@@ -77,7 +77,8 @@ En producción la API es un monolito con workers de correo, recuperación y push
 | [`Base-de-Datos/`](Base-de-Datos/) | Esquema inicial, migraciones 001–018 y roles |
 | [`android/`](android/) | Proyecto nativo Capacitor |
 | [`k8s/`](k8s/) | Generador de manifiestos para kind y perfiles anteriores |
-| [`scripts/`](scripts/) | Compilación, configuración, semilla y pruebas |
+| [`scripts/`](scripts/) | Compilación, configuración, semilla y pruebas ([índice](scripts/README.md)) |
+| [`config/`](config/) | Plantillas de configuración pública de los clientes |
 | [`docs/`](docs/) | Documentación técnica |
 
 ## Instalación rápida

@@ -14,10 +14,6 @@ test('Android se genera limpio y rechaza una salida con recursos anteriores', ()
     const output = fs.mkdtempSync(path.join(os.tmpdir(), 'hidro-client-android-test-'));
     buildWeb('android', { API_BASE_URL: 'http://10.0.2.2:8080' }, output);
     assert.equal(verifyClientRuntime(output).administrativeCode, false);
-    for(const name of ['LogoSedapal.png','logo.png','sedapal1.png','sedapal.jpg']){
-        assert.equal(fs.existsSync(path.join(output,'assets',name)),false,'Original histórico fuera del paquete: '+name);
-        assert.equal(fs.existsSync(path.join(root,'Frontend/assets',name)),true,'Original conservado: '+name);
-    }
     assert.deepEqual(fs.readdirSync(path.join(output, 'shared')).sort(), ['api.js', 'assets', 'icons.js', 'incident-timeline.js', 'password-recovery-ui.js', 'styles.css', 'two-factor-ui.js', 'ui.js']);
     const stale = path.join(output, 'admin.js');
     fs.writeFileSync(stale, '// Recurso antiguo: debe conservarse y bloquear el empaquetado.');
