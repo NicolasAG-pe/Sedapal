@@ -115,6 +115,16 @@ npm ci --prefix Backend --ignore-scripts --no-audit --no-fund
 npm test
 ```
 
+## Integrantes
+
+Contribuidores del repositorio en GitHub:
+
+| Integrante | Perfil |
+|---|---|
+| Nicolas A. | [@NicolasAG-pe](https://github.com/NicolasAG-pe) |
+| saul123bidfo | [@saul123bidfo](https://github.com/saul123bidfo) |
+| attebloxgameryt-art | [@attebloxgameryt-art](https://github.com/attebloxgameryt-art) |
+
 ## Documentación
 
 [Índice](docs/README.md) · [Arquitectura](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Base de datos](docs/DATABASE.md) · [Seguridad](docs/SECURITY.md) · [Titularidad](docs/TITULARIDAD.md) · [Despliegue](docs/DEPLOYMENT.md) · [Ubuntu Server](docs/UBUNTU.md) · [Android](docs/ANDROID.md) · [Releases Android](docs/ANDROID-RELEASE.md) · [Pruebas](docs/TESTING.md) · [CI](docs/CI.md)

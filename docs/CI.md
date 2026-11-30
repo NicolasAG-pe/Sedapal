@@ -11,7 +11,7 @@ El workflow [.github/workflows/ci.yml](../.github/workflows/ci.yml) se ejecuta e
 - **Seguridad:** permisos `contents: read`, checkout sin credenciales persistidas, acciones fijadas por SHA, 10 minutos máximo por job y concurrencia por referencia.
 - **Artefactos:** solo JUnit y `run.json`, conservados siete días.
 
-La comprobación local del workflow es `node scripts/check-ci.cjs --self-test` y necesita un parser YAML disponible.
+La comprobación local del workflow es `node scripts/check-ci.cjs --self-test`. Usa la dependencia de desarrollo `yaml`, que se instala con `npm ci` en la raíz.
 
 ## Última ejecución de la versión
 

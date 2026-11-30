@@ -57,7 +57,7 @@ function validate(workflow) {
     const pg = workflow.jobs.integration.services.postgres;
     assert.equal(pg.image, 'postgres:18'); assert.deepEqual(pg.ports, ['127.0.0.1::5432']);
     assert.deepEqual(pg.env, { POSTGRES_DB: 'hm_email_test', POSTGRES_USER: 'hm_fixture', POSTGRES_PASSWORD: 'fixture-only-not-production' });
-    assert.ok(pg.options.includes('--tmpfs /var/lib/postgresql:rw,nosuid,size=512m'));
+    assert.ok(pg.options.includes('--tmpfs /var/lib/postgresql:rw,nosuid,size=2048m'));
     assert.ok(pg.options.includes('pg_isready -U hm_fixture -d hm_email_test'));
     assert.ok(!/(?:--volume|--mount|--privileged|--network)/.test(pg.options));
     assert.deepEqual(workflow.jobs.integration.env, { HIDRO_TEST_ISOLATED_DB: '1' });

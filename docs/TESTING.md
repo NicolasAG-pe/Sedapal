@@ -13,7 +13,7 @@ Las pruebas usan `node:test` con Node.js 22. El catálogo explícito está en [s
 | `npm run test:e2e` | Empaquetado del cliente en navegador | `HIDRO_PKG01_STATIC_ORIGIN` y Firefox |
 | `npm run test:coverage` | Suite segura con cobertura V8 | Igual que `npm test` |
 | `node Backend/test/services-smoke.cjs` | Recorrido completo de los seis servicios en Compose o kind | Laboratorio aislado ([UBUNTU](UBUNTU.md#prueba-de-los-seis-servicios)) |
-| `npm run test:k8s` | Render de los overlays de `k8s/` | `kubectl` |
+| `npm run test:k8s` | Render de los overlays de `k8s/`. Las dos pruebas de SQL requieren además PostgreSQL aislado. | `npm ci`, `kubectl` y, para SQL, `HIDRO_EMAIL_TEST_DB_PORT` |
 | `python3 -I scripts/test-data-dictionary.py` | Diccionario de datos y DER | Python 3 |
 
 `-- --list` muestra la selección sin ejecutarla y `-- --report` escribe JUnit en `artifacts/tests/`. El runner limpia el entorno y limita las conexiones de Node a loopback. Las pruebas de integración crean bases hijas, por lo que solo deben apuntar a una instancia PostgreSQL desechable, nunca a Compose en uso ni a Neon.
