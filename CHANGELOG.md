@@ -4,6 +4,7 @@
 
 - Acceso al panel con código único y contraseña, seguido de 2FA obligatorio. La migración 017 permite aprovisionar el código sin cambiar la cuenta ni su contraseña.
 - El cliente muestra «Sin referencia registrada» en las incidencias sin dirección.
+- El contrato de paridad entre el monolito y el Gateway incluye la nueva ruta administrativa y verifica 80 rutas.
 
 ## 1.3.0 · Cierre de Android
 
