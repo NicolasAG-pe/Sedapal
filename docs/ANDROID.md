@@ -28,7 +28,7 @@ npm run android:gradle -- :app:assembleDebug :app:testDebugUnitTest :app:lintDeb
 npm run cap:open
 ```
 
-Antes de `cap:sync`, proporcionar `API_BASE_URL` pública desde el entorno o configuración privada Android. Se rechaza una URL externa HTTP, credenciales en la URL y Quick Tunnel. Una URL HTTP local/emulador se permite únicamente como configuración de desarrollo; no debe terminar en una APK de producción.
+Antes de `cap:sync`, proporcionar `API_BASE_URL` desde el entorno o en `.env.android` en la raíz (plantilla en [config/.env.android.example](../config/.env.android.example)). Las plantillas del cliente web y del panel están en la misma carpeta. Se rechaza una URL externa HTTP, credenciales en la URL y Quick Tunnel. Una URL HTTP local/emulador se permite únicamente como configuración de desarrollo; no debe terminar en una APK de producción.
 
 El wrapper [android-gradle.sh](../scripts/android-gradle.sh) busca JDK 21 o utiliza `JAVA_HOME_21`, configura Java para el proceso y almacena cachés locales bajo `artifacts/android/cache/` por defecto. Cada invocación crea una salida nueva en `artifacts/android/builds/<ejecución>/app/`; admite `-PhidroBuildDir` para una salida explícita. Localizar la APK en `outputs/apk/debug/` dentro de esa salida, no asumir `android/app/build/outputs`.
 

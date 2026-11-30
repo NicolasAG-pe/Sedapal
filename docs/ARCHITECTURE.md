@@ -140,7 +140,8 @@ sequenceDiagram
 | [Base-de-Datos/](../Base-de-Datos/) | `init.sql`, migraciones 001–018, roles y comprobaciones |
 | [android/](../android/) | Proyecto nativo Capacitor y plugins Java propios |
 | [k8s/](../k8s/) | Generador para kind y perfiles Kubernetes anteriores, usados por las pruebas |
-| [scripts/](../scripts/) | Compilación, configuración, semilla, catálogo de pruebas y utilidades |
+| [scripts/](../scripts/) | Compilación, configuración, semilla, catálogo de pruebas y utilidades ([índice](../scripts/README.md)) |
+| [config/](../config/) | Plantillas de configuración pública del cliente web, del panel y de Android |
 
 [scripts/build-web.js](../scripts/build-web.js) genera el cliente web, el panel o el runtime de Android a partir de una lista explícita de módulos. [verify-client-runtime.js](../scripts/verify-client-runtime.js) rechaza un runtime de cliente que esté incompleto o que contenga código del panel.
 

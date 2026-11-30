@@ -3,13 +3,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { readApiBase, root, productionAPI } = require('./public-api-config');
-const historicalImages = new Set(['LogoSedapal.png', 'logo.png', 'sedapal1.png', 'sedapal.jpg']);
-function runtimeText(directory) {
-    return fs.readdirSync(directory,{withFileTypes:true}).filter(entry=>entry.name!=='vendor').map(entry=>{
-        const file=path.join(directory,entry.name);
-        return entry.isDirectory()?runtimeText(file):/\.(html|css|js)$/.test(file)?fs.readFileSync(file,'utf8'):'';
-    }).join('\n');
-}
 
 function buildWeb(target, env = process.env, outputDirectory) {
     const apiBase = readApiBase(target, env);
@@ -49,12 +42,7 @@ function buildWeb(target, env = process.env, outputDirectory) {
     // No borrar archivos anteriores ni modificar la fuente Frontend/.
     const source = target === 'admin' ? 'Admin' : 'Frontend';
     fs.copyFileSync(path.join(root, source, 'index.html'), path.join(output, 'index.html'));
-    const references=fs.readFileSync(path.join(root,source,'index.html'),'utf8')+'\n'+runtimeText(path.join(root,source,'assets'));
-    fs.cpSync(path.join(root, source, 'assets'), path.join(output, 'assets'), {
-        recursive:true,
-        // Conservar originales; omitir de los paquetes solo imágenes sin referencias.
-        filter:file=>!historicalImages.has(path.basename(file))||references.includes(path.basename(file))
-    });
+    fs.cpSync(path.join(root, source, 'assets'), path.join(output, 'assets'), { recursive: true });
     if (target === 'admin') {
         fs.cpSync(path.join(root, 'Shared'), path.join(output, 'shared'), { recursive: true });
         fs.mkdirSync(path.join(output, 'assets/vendor'), { recursive: true });

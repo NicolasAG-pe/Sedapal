@@ -9,6 +9,8 @@ Sin cambios funcionales: la APK, versionName 1.3.0, versionCode 12 y los tags se
 - Se retiraron del árbol los informes de avances, las auditorías y planes de 1.0–1.2, las especificaciones SDD (`specs/`, `.specify/`) y los Compose `microservices`, `integration` y `demo`, ya sustituidos por `compose.services.yaml`. Todo sigue disponible en el historial de Git: las rutas `docs/pruebas/…` y `specs/…` citadas en las entradas siguientes se consultan en el tag `v1.3.0-r12`.
 - El inventario de pruebas pasa a `docs/test-inventory.{json,md}`.
 - `yaml` se declara como dependencia de desarrollo (lo usan `check-ci.cjs` y `test:k8s`) y `check-ci --self-test` espera el tmpfs de 2048m que define el workflow.
+- Raíz más ordenada: las plantillas `.env` de los clientes pasan a `config/`, y `scripts/README.md` agrupa los scripts por categoría sin mover rutas. Las rutas de Compose, `configurar.sh`, `semilla.py` y `k8s/servicios` se mantienen para seguir siendo compatibles con el ZIP R12 y las guías.
+- Se retiraron siete scripts sin uso de las fases 1.0–1.2 y cuatro imágenes antiguas sin uso (unos 4,2 MB, dos con la marca de SEDAPAL), que ya se excluían de la APK y de las imágenes Docker.
 - `main` queda como única rama remota. Las ramas anteriores están respaldadas en un bundle de Git verificado y sus PR se conservan en GitHub.
 
 ## 1.3.0 · Revisión Android 12

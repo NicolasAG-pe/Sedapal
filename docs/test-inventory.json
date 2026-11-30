@@ -3290,7 +3290,7 @@
     },
     {
       "path": "scripts/test/public-api-config.test.js",
-      "sha256": "37181eccb2c4b14de0fede534911dfc597323b1a37233e317561c55da6932656",
+      "sha256": "8cab158cf97f06054055b1206e58f7026f6aaa92ee767864dc278cc4f52d196b",
       "type": "contrato",
       "group": "contract",
       "nodeTest": true,
