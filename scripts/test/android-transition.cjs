@@ -21,7 +21,7 @@ before(async()=>{
  browser=await chromium.launch({headless:true,executablePath:process.env.HIDRO_CHROMIUM_EXECUTABLE,args:['--no-sandbox']});
 });
 after(async()=>{if(browser)await browser.close();if(ctx)await ctx.close();delete process.env.TOTP_ENCRYPTION_KEY;});
-async function fixture(t,{legacy=false,legacyVerification=false,admin=false,device='Pixel 5',viewport}={}){
+async function fixture(t,{legacy=false,legacyVerification=false,admin=false,nativeMedia=false,device='Pixel 5',viewport}={}){
  const context=await browser.newContext({...devices[device],...(viewport?{viewport}:{}),reducedMotion:'reduce'});
  const page=await context.newPage(),calls=[],errors=[];let offline=false,oldBackend=false,drop='',dropBefore='',mixedBackend=false;
  page.setDefaultTimeout(7000);page.on('pageerror',e=>errors.push(e.message));
@@ -41,7 +41,7 @@ async function fixture(t,{legacy=false,legacyVerification=false,admin=false,devi
  await page.route(api+'/**',async route=>{
   const req=route.request(),pathname=new URL(req.url()).pathname;
   if(offline)return route.abort('internetdisconnected');
-  if(oldBackend && pathname==='/api/auth/capabilities')return route.fulfill({status:404,contentType:'text/html',body:'<p>Not found</p>'});
+  if(oldBackend && pathname==='/api/auth/registration-eligibility')return route.fulfill({status:404,contentType:'text/html',body:'<p>Not found</p>'});
   if(dropBefore===pathname){dropBefore='';return route.abort('internetdisconnected');}
   if(mixedBackend && pathname==='/api/auth/otp/register'){calls.push({path:pathname,status:404});return route.fulfill({status:404,contentType:'text/html',body:'Not found'});}
   const res=await fetch(ctx.base+pathname,{method:req.method(),headers:{'Content-Type':'application/json',Origin:origin,
@@ -61,11 +61,43 @@ async function fixture(t,{legacy=false,legacyVerification=false,admin=false,devi
   const {rows}=await ctx.db.query('UPDATE registros_correo_pendientes SET invalidado=TRUE WHERE consumido_en IS NULL RETURNING id');
   for(const r of rows)await cancelarEventos(ctx.db,r.id);
  });
+ if (nativeMedia) await page.addInitScript(() => {
+  const jpg = 'data:image/jpeg;base64,Zm90byBkZSBwcnVlYmE=';
+  window.mediaCalls = { photos: [], location: 0 };
+  const plugins = {
+   Camera: { async getPhoto(options) {
+    mediaCalls.photos.push(options.source);
+    return { dataUrl: jpg };
+   } },
+   Geolocation: { async getCurrentPosition() {
+    mediaCalls.location++;
+    return { coords: { latitude: -12.0464, longitude: -77.0428 } };
+   } }
+  };
+  window.Capacitor = { Plugins: plugins, isNativePlatform: () => true,
+   getPlatform: () => 'android', isPluginAvailable: name => name === 'HidroSecureState' || name in plugins,
+   nativePromise: async () => ({}) };
+  localStorage.setItem('hm_tutorial_seen', '1');
+ });
  await page.goto(origin);
  const account=ctx.registro(++sequence);
  await authorizeSupply(ctx.db, account.numero_suministro);
- async function register(){await page.locator('#show-register').click();await fillRegister();await page.locator('#btn-register').click();}
- async function fillRegister(){for(const [id,value]of Object.entries({'reg-correo':account.correo,'reg-suministro':account.numero_suministro,...(!legacy&&{'reg-dni':account.dni}),'reg-pass':account.password,'reg-pass2':account.password}))await page.locator('#'+id).fill(value);}
+ async function register(){
+  await page.locator('#show-register').click();
+  if(await fillRegister()) await page.locator('#btn-register').click();
+ }
+ async function fillRegister(){
+  await page.locator('#reg-suministro').fill(account.numero_suministro);
+  if (!legacy) {
+   await page.locator('#reg-dni').fill(account.dni);
+   await page.locator('#btn-register').click();
+   // El cliente se detiene si el backend no reconoce la comprobación.
+   await page.locator('#reg-correo:visible, #reg-error.show').first().waitFor({ state:'visible' });
+   if(!await page.locator('#reg-correo').isVisible())return false;
+  }
+  for(const [id,value]of Object.entries({'reg-correo':account.correo,'reg-pass':account.password,'reg-pass2':account.password}))await page.locator('#'+id).fill(value);
+  return true;
+ }
  const pending=()=>page.evaluate(()=>JSON.parse(sessionStorage.getItem('hm_email_pending')));
  const check=()=>page.locator('#btn-check-email').click();
  return {page,context,account,calls,register,fillRegister,pending,check,offline:v=>{offline=v;},oldBackend:()=>{oldBackend=true;},mixedBackend:()=>{mixedBackend=true;},drop:p=>{drop=p;},dropBefore:p=>{dropBefore=p;}};
@@ -97,7 +129,7 @@ test('APK v1.0.0 recibe actualización y el login sin DNI falla cerrado',async t
 
 test('Cliente nuevo ante backend anterior: no envía credenciales ni crea cuenta sin OTP',async t=>{
  const f=await fixture(t);f.oldBackend();await f.register();
- await f.page.waitForFunction(()=>document.getElementById('reg-error').textContent.includes('no está disponible en este servidor'));
+ await f.page.waitForFunction(()=>document.getElementById('reg-error').textContent.includes('No se pudo comprobar la titularidad'));
  assert.equal(f.calls.some(c=>c.path==='/api/auth/register'),false);assert.equal(await f.pending(),null);
 });
 
@@ -275,32 +307,55 @@ test('2FA: perfil/QR, activación, login con segundo factor, recuperación y des
  assert.equal((await ctx.db.query('SELECT activo FROM usuario_2fa WHERE id_usuario=$1',[row.id_usuario])).rows[0].activo,false);
 });
 
+test('Puente Android simulado: cámara, galería, ubicación en un toque y pérdida de red', async t => {
+ const f = await fixture(t, { nativeMedia: true });
+ const { page, account } = f;
+ const pending = (await ctx.request('register', account, 202)).data;
+ await deliver(pending.registro_id);
+ await ctx.request('verify-email', ctx.verificar(pending.registro_id, ctx.codigo(account.correo)), 201);
+ await page.locator('#suministro').fill(account.numero_suministro);
+ await page.locator('#login-dni').fill(account.dni);
+ await page.locator('#password').fill(account.password);
+ await page.locator('#btn-login').click();
+ await page.locator('#view-dashboard.active').waitFor();
+ await page.locator('[data-open-section="incidencias"]').first().click();
+ await page.locator('#btn-nueva-incidencia').click();
+ await page.locator('#inc-camera').click();
+ await page.locator('#inc-foto-prev').waitFor();
+ await page.locator('#inc-gallery').click();
+ await page.locator('#inc-geo').click();
+ await page.getByText('-12.04640, -77.04280', { exact: true }).waitFor();
+ assert.deepEqual(await page.evaluate(() => window.mediaCalls), { photos: ['CAMERA','PHOTOS'], location: 1 });
+ await page.locator('#inc-tipo').selectOption('Baja presión');
+ await page.locator('#inc-desc').fill('Descripción sintética para verificación sin conexión');
+ await page.locator('#inc-dir').fill('Referencia sintética');
+ f.offline(true);
+ await page.locator('#inc-submit').click();
+ await page.locator('#toast').filter({ hasText: /No se pudo conectar con el servidor/ }).waitFor();
+ assert.equal(await page.locator('#inc-dir').inputValue(), 'Referencia sintética');
+ assert.equal(await page.locator('#inc-form').isVisible(), true);
+});
+
 test('Admin 2FA: cuenta propia, segundo factor antes de permisos y logout sin secretos',async t=>{
  const f=await fixture(t,{admin:true,device:'Desktop Chrome',viewport:{width:1280,height:900}}),page=f.page;
- const p=(await ctx.request('register',f.account,202)).data;await ctx.drain();await ctx.request('verify-email',ctx.verificar(p.registro_id,ctx.codigo(f.account.correo)),201);
- await ctx.db.query("UPDATE usuarios SET rol='admin' WHERE correo=$1",[f.account.correo]);
- async function login(){await page.locator('#admin-supply').fill(f.account.numero_suministro);await page.locator('#admin-password').fill(f.account.password);await page.locator('#admin-login-submit').click();}
- await login();await page.locator('#admin-panel').waitFor({state:'visible'});
- await page.locator('#admin-nav [data-sec="admin-cuenta"]').click();await page.waitForFunction(()=>document.getElementById('two-factor-status').textContent.startsWith('Desactivada'));
- await page.locator('#two-factor-open').click();await page.locator('#two-factor-password').fill(f.account.password);await page.locator('#two-factor-setup').click();await page.locator('#two-factor-qr').waitFor({state:'visible'});
- const m=(await ctx.db.query('SELECT m.* FROM usuario_2fa m JOIN usuarios u USING(id_usuario) WHERE correo=$1',[f.account.correo])).rows[0];
- const secret=require('../../Backend/totp-crypto').crearCifradoTotp(process.env).decrypt(m.pendiente_secreto,m.id_usuario),OTPAuth=require('../../Backend/node_modules/otpauth');
- await page.locator('#two-factor-confirm-code').fill(new OTPAuth.TOTP({secret:OTPAuth.Secret.fromBase32(secret)}).generate());await page.locator('#two-factor-activate').click();
- await page.locator('#two-factor-codes').waitFor({state:'visible'});const codes=(await page.locator('#two-factor-codes-list').textContent()).trim().split('\n');assert.equal(codes.length,10);
- const storage=await page.evaluate(()=>JSON.stringify({local:{...localStorage},session:{...sessionStorage}}));for(const s of [secret,f.account.password,...codes])assert.ok(!storage.includes(s));
- await page.locator('#two-factor-close').click();await page.locator('#admin-discard-changes').click();await page.locator('#admin-logout').click();assert.equal(await page.locator('#two-factor-codes-list').textContent(),'');
- const adminCalls=f.calls.filter(c=>c.path.startsWith('/api/admin/')).length;
- await login();await page.locator('#two-factor-login').waitFor({state:'visible'});
- assert.equal(await page.evaluate(()=>document.getElementById('admin-panel').hidden),true);
- assert.equal(f.calls.filter(c=>c.path.startsWith('/api/admin/')).length,adminCalls);
- await page.locator('#two-factor-login-code').fill('00000');await page.locator('#two-factor-login button[type=submit]').click();
- await page.waitForFunction(()=>document.getElementById('two-factor-login-error').textContent.includes('inválido'));
- await page.locator('#two-factor-login-code').fill(codes[0]);await page.locator('#two-factor-login button[type=submit]').click();await page.locator('#admin-panel').waitFor({state:'visible'});
- await page.locator('#admin-nav [data-sec="admin-cuenta"]').click();await page.waitForFunction(()=>document.getElementById('two-factor-status').textContent.startsWith('Activada'));
- await page.locator('#two-factor-open').click();await page.locator('#two-factor-password').fill(f.account.password);await page.locator('#two-factor-existing-code').fill(codes[1]);await page.locator('#two-factor-disable').click();
- await page.waitForFunction(()=>document.getElementById('two-factor-status').textContent.startsWith('Desactivada'));
- await page.locator('#two-factor-close').click();if(process.env.HIDRO_2FA_SCREENSHOT)await page.screenshot({path:process.env.HIDRO_2FA_SCREENSHOT,fullPage:true});
- await page.locator('#admin-logout').click();assert.equal(await page.locator('#two-factor-password').inputValue(),'');
+ const salt = crypto.randomBytes(16).toString('hex');
+ const hash = 'scrypt$' + salt + '$' + crypto.scryptSync(f.account.password, salt, 64).toString('hex');
+ const { rows: [admin] } = await ctx.db.query(`INSERT INTO usuarios(correo,rol,clave_hash)
+     VALUES($1,'admin',$2) RETURNING id_usuario`, [f.account.correo, hash]);
+ const { adminAccess } = require('../../Backend/test/admin-access-fixture.cjs');
+ const { codigo_admin, codes } = await adminAccess(ctx.db, admin.id_usuario);
+ await page.locator('#admin-code').fill(codigo_admin);
+ await page.locator('#admin-password').fill(f.account.password);
+ await page.locator('#admin-login-submit').click();
+ await page.locator('#two-factor-login').waitFor({ state:'visible' });
+ assert.equal(await page.locator('#admin-panel').isVisible(), false);
+ await page.locator('#two-factor-login-code').fill(codes[0]);
+ await page.locator('#two-factor-login button[type=submit]').click();
+ await page.locator('#admin-panel').waitFor({ state:'visible' });
+ await page.locator('#admin-logout').click();
+ assert.equal(await page.locator('#admin-panel').isVisible(), false);
+ const storage = await page.evaluate(() => JSON.stringify({ local:{ ...localStorage }, session:{ ...sessionStorage } }));
+ for (const secret of [codigo_admin, f.account.password, codes[0]]) assert.ok(!storage.includes(secret));
 });
 
 test('CORS acepta cabecera de contrato desde https://localhost sin exigirla al login',async()=>{

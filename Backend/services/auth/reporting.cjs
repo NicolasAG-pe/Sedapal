@@ -1,4 +1,5 @@
 'use strict';
+const { estadoReciboSQL } = require('../../admin-date-validation');
 
 
 function registerRoutes(app, { pool, requiereAdmin, sharedStorage = false }) {
@@ -68,8 +69,8 @@ function registerRoutes(app, { pool, requiereAdmin, sharedStorage = false }) {
             const f = base.rows[0];
             const [recibos, pagos, incidencias] = await Promise.all([
                 pool.query(
-                    `SELECT id_recibo, periodo, fecha_emision, fecha_vencimiento, monto, consumo_m3, estado
-                     FROM recibos WHERE id_suministro = $1 ORDER BY fecha_emision DESC, id_recibo DESC LIMIT 5;`,
+                    `SELECT id_recibo, periodo, fecha_emision, fecha_vencimiento, monto, consumo_m3, ${estadoReciboSQL} AS estado
+                     FROM recibos r WHERE id_suministro = $1 ORDER BY fecha_emision DESC, id_recibo DESC LIMIT 5;`,
                     [f.id_suministro]
                 ),
                 pool.query(
@@ -112,7 +113,7 @@ function registerRoutes(app, { pool, requiereAdmin, sharedStorage = false }) {
                     COUNT(*) FILTER (WHERE estado IN ('Emitido','Pendiente')) AS emitidos,
                     COUNT(*) FILTER (WHERE estado = 'Pagado') AS pagados,
                     COUNT(*) FILTER (WHERE estado = 'Vencido') AS vencidos,
-                    COUNT(*) FILTER (WHERE estado = 'Anulado') AS anulados FROM recibos;`),
+                    COUNT(*) FILTER (WHERE estado = 'Anulado') AS anulados FROM (SELECT ${estadoReciboSQL} AS estado FROM recibos r) estados;`),
                 pool.query(`SELECT COUNT(*) AS total, COALESCE(SUM(monto),0) AS monto_total,
                     COUNT(*) FILTER (WHERE fecha_pago::date = CURRENT_DATE) AS hoy,
                     COUNT(*) FILTER (WHERE date_trunc('month', fecha_pago) = date_trunc('month', CURRENT_DATE)) AS mes

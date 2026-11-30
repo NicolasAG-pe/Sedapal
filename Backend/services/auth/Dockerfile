@@ -3,10 +3,11 @@ WORKDIR /app
 COPY supply-ownership.js supply-login.js supply-admin.js ./
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
-COPY config.js auth-contract.js two-factor.js totp-crypto.js email-otp.js email-outbox.js \
+COPY config.js admin-date-validation.js auth-contract.js two-factor.js totp-crypto.js email-otp.js email-outbox.js \
      email-provider.js resend-mail.js gmail-mail.js mail-envelope.js email-registration.js \
      outbox-crypto.js password-recovery.js password-recovery-crypto.js notification-transport.js ./
-COPY services/auth/internal-transport.cjs services/auth/server.cjs services/auth/reporting.cjs ./services/auth/
+COPY services/http-security.cjs ./services/
+COPY services/auth/account-routes.cjs services/auth/internal-transport.cjs services/auth/server.cjs services/auth/reporting.cjs ./services/auth/
 # El worker de outbox es código existente del dominio Auth (MS-02): la imagen
 # puede ejecutarlo como proceso separado con EMAIL_WORKER_ENABLED=1.
 COPY workers/email-outbox.cjs ./workers/email-outbox.cjs

@@ -65,11 +65,6 @@
     <form id="register-form" novalidate hidden>
       <div id="reg-error" class="form-error" role="alert"></div>
       <div class="field">
-        <label for="reg-correo">Correo electrónico</label>
-        <input type="email" id="reg-correo" name="reg-correo" autocomplete="email"
-               placeholder="usuario@correo.com" maxlength="120" required />
-      </div>
-      <div class="field">
         <label for="reg-suministro">Número de suministro</label>
         <input type="text" id="reg-suministro" name="reg-suministro" inputmode="numeric" autocomplete="off"
                placeholder="Ej. 987654321" maxlength="9" minlength="9" pattern="[0-9]{9}" required />
@@ -79,6 +74,12 @@
         <label for="reg-dni">DNI del titular</label>
         <input type="password" id="reg-dni" inputmode="numeric" autocomplete="off"
                maxlength="8" minlength="8" pattern="[0-9]{8}" required />
+      </div>
+      <div id="reg-credentials" hidden>
+      <div class="field">
+        <label for="reg-correo">Correo electrónico</label>
+        <input type="email" id="reg-correo" name="reg-correo" autocomplete="email"
+               placeholder="usuario@correo.com" maxlength="120" required />
       </div>
       <div class="field">
         <label for="reg-pass">Contraseña</label>
@@ -91,8 +92,9 @@
                placeholder="Repite tu contraseña" minlength="8" maxlength="128" required />
       </div>
       <div class="proto-note">Tu suministro quedará vinculado a este correo.</div>
+      </div>
       <button type="submit" class="btn btn-primary" id="btn-register">
-        <span id="btn-register-text">Crear cuenta</span>
+        <span id="btn-register-text">Comprobar titularidad</span>
       </button>
     </form>
     <form id="verify-email-form" novalidate hidden>
@@ -822,7 +824,11 @@
         </div>
         <div class="field">
           <label for="inc-foto">Adjuntar fotografía (opcional)</label>
-          <input type="file" id="inc-foto" accept="image/*" />
+          <input type="file" id="inc-foto" accept="image/jpeg,image/png,image/webp" />
+          <div id="inc-native-photo" hidden>
+            <button class="btn btn-ghost" id="inc-camera" type="button">Tomar foto</button>
+            <button class="btn btn-ghost" id="inc-gallery" type="button">Elegir de galería</button>
+          </div>
           <img id="inc-foto-prev" class="foto-prev" alt="Vista previa de la fotografía adjunta" hidden />
         </div>
         <div class="field">
@@ -1532,6 +1538,7 @@
   let incidenciasError = false;
   let incFotoData = null;
   let incFileReader = null;
+  let incPhotoVersion = 0;
   let incCoords = '';
   let incGeoVersion = 0;
   function cancelarUbicacionIncidencia(){
@@ -1717,7 +1724,7 @@
   }
   function closeModal(m){
     if(m.hmOnClose)m.hmOnClose();
-    if(m===incModal)cancelarUbicacionIncidencia();
+    if(m===incModal){ cancelarUbicacionIncidencia(); incPhotoVersion++; }
     if(m===fotoModal){
       fotoVersion++; if(fotoController)fotoController.abort();fotoController=null;
       if(fotoObjectUrl)URL.revokeObjectURL(fotoObjectUrl);fotoObjectUrl=null;
@@ -4419,34 +4426,78 @@ async function descargarConstanciaPDF(r, btn){
   document.getElementById('btn-nueva-incidencia').addEventListener('click', ()=>openIncidentModal());
   document.getElementById('inc-close').addEventListener('click', ()=>closeModal(incModal));
   document.getElementById('inc-cancel').addEventListener('click', ()=>closeModal(incModal));
-  document.getElementById('inc-foto').addEventListener('change', ev=>{
-    const file = ev.target.files && ev.target.files[0];
-    const prev = document.getElementById('inc-foto-prev');
-    const limpiar = ()=>{ incFotoData = null; ev.target.value = ''; prev.hidden = true; prev.removeAttribute('src'); };
-    if(!file){ limpiar(); return; }
-    const tiposPermitidos = ['image/jpeg', 'image/png', 'image/webp'];
-    if(tiposPermitidos.indexOf(file.type) === -1){
-      limpiar();
-      showToast('Formato no permitido. Solo JPG, PNG o WebP.');
+  const incidentPhotoInput = document.getElementById('inc-foto');
+  const incidentPhotoPreview = document.getElementById('inc-foto-prev');
+  const incidentCamera = window.Capacitor?.Plugins?.Camera;
+  const nativePhotos = sesionCliente.isNative() && window.Capacitor?.isPluginAvailable('Camera');
+  function aplicarFotoIncidencia(data) {
+    incFotoData = data;
+    incidentPhotoPreview.hidden = !data;
+    if (data) incidentPhotoPreview.src = data;
+    else incidentPhotoPreview.removeAttribute('src');
+  }
+  incidentPhotoInput.addEventListener('change', event => {
+    const file = event.target.files?.[0];
+    const epoch = sesionCliente.generation();
+    const version = ++incPhotoVersion;
+    incFileReader?.abort();
+    aplicarFotoIncidencia(null);
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 2 * 1024 * 1024) {
+      event.target.value = '';
+      showToast('Selecciona una foto JPG, PNG o WebP de hasta 2 MB.');
       return;
     }
-    if(file.size > 2 * 1024 * 1024){
-      limpiar();
-      showToast('La imagen supera el tamaño máximo permitido de 2 MB.');
-      return;
-    }
-    if(incFileReader)incFileReader.abort();
-    const fileEpoch=sesionCliente.generation();
-    const rd = new FileReader();incFileReader=rd;
-    rd.onload = ()=>{if(fileEpoch!==sesionCliente.generation() || !sesionCliente.isUser() || incFileReader!==rd)return;incFotoData = rd.result; prev.src = rd.result; prev.hidden = false;};
-    rd.readAsDataURL(file);
+    const reader = new FileReader();
+    incFileReader = reader;
+    reader.onload = () => {
+      if (epoch === sesionCliente.generation() && version === incPhotoVersion && sesionCliente.isUser()) {
+        aplicarFotoIncidencia(reader.result);
+      }
+    };
+    reader.onerror = () => {
+      if (version === incPhotoVersion && epoch === sesionCliente.generation()) showToast('No se pudo leer la foto.');
+    };
+    reader.onloadend = () => { if (incFileReader === reader) incFileReader = null; };
+    reader.readAsDataURL(file);
   });
+  if (nativePhotos) {
+    incidentPhotoInput.hidden = true;
+    document.querySelector('label[for="inc-foto"]').removeAttribute('for');
+    document.getElementById('inc-native-photo').hidden = false;
+    const sources = { 'inc-camera': 'CAMERA', 'inc-gallery': 'PHOTOS' };
+    const buttons = Object.keys(sources).map(id => document.getElementById(id));
+    for (const button of buttons) button.addEventListener('click', async () => {
+      const epoch = sesionCliente.generation();
+      const version = ++incPhotoVersion;
+      const current = () => epoch === sesionCliente.generation() && version === incPhotoVersion && incModal.classList.contains('open');
+      buttons.forEach(b => { b.disabled = true; });
+      try {
+        const photo = await incidentCamera.getPhoto({ source: sources[button.id], resultType: 'dataUrl',
+          quality: 78, width: 1280, height: 1280, saveToGallery: false });
+        if (!current()) return;
+        const data = photo?.dataUrl;
+        if (!/^data:image\/(jpeg|png|webp);base64,/.test(data || '') ||
+            data.slice(data.indexOf(',') + 1).length > Math.floor(2 * 1024 * 1024 / 3) * 4) {
+          showToast('La foto no tiene un formato admitido o supera 2 MB.');
+          return;
+        }
+        aplicarFotoIncidencia(data);
+      } catch (error) {
+        if (current() && !/cancel/i.test(error?.message || '')) showToast('No se pudo obtener la foto. Intenta nuevamente.');
+      } finally {
+        buttons.forEach(b => { b.disabled = false; });
+      }
+    });
+  }
   document.getElementById('inc-geo').addEventListener('click', ()=>{
     const out = document.getElementById('inc-coords');
     const button=document.getElementById('inc-geo');
     if(button.disabled)return;
     incCoords=''; // Una petición nueva nunca reutiliza una posición anterior si falla.
-    if(!navigator.geolocation){out.textContent='Sin ubicación compartida.';showToast('Geolocalización no disponible. Puedes continuar sin ubicación.');return;}
+    const geolocation = window.Capacitor?.Plugins?.Geolocation;
+    const useNative = sesionCliente.isNative() && window.Capacitor?.isPluginAvailable('Geolocation');
+    if(!useNative && !navigator.geolocation){out.textContent='Sin ubicación compartida.';showToast('Geolocalización no disponible. Puedes continuar sin ubicación.');return;}
     out.textContent = 'Buscando ubicación…';button.disabled=true;
     const geoEpoch=sesionCliente.generation();
     const version=++incGeoVersion;
@@ -4459,16 +4510,20 @@ async function descargarConstanciaPDF(r, btn){
         3:'No se encontró una posición a tiempo. Puedes reintentar o continuar sin ubicación.'};
       showToast(mensajes[error?.code] || 'No se pudo obtener la ubicación. Puedes continuar sin ella.');
     };
-    navigator.geolocation.getCurrentPosition(
-      pos=>{
-        if(!vigente())return;
-        const {latitude,longitude}=pos.coords;
-        if(!Number.isFinite(latitude)||!Number.isFinite(longitude)||Math.abs(latitude)>90||Math.abs(longitude)>180){fallo({code:2});return;}
-        button.disabled=false;incCoords=latitude.toFixed(5)+', '+longitude.toFixed(5);out.textContent=incCoords;
-      },
-      fallo,
-      {timeout:8000,maximumAge:0,enableHighAccuracy:sesionCliente.isNative()}
-    );
+    const success = pos => {
+      if(!vigente())return;
+      const {latitude,longitude}=pos.coords;
+      if(!Number.isFinite(latitude)||!Number.isFinite(longitude)||Math.abs(latitude)>90||Math.abs(longitude)>180){fallo({code:2});return;}
+      button.disabled=false;incCoords=latitude.toFixed(5)+', '+longitude.toFixed(5);out.textContent=incCoords;
+    };
+    const options = { timeout: 8000, maximumAge: 0, enableHighAccuracy: useNative };
+    if (useNative) {
+      // El plugin continúa la misma petición al conceder el permiso Android.
+      geolocation.getCurrentPosition(options).then(success, error => {
+        const codes = { 'OS-PLUG-GLOC-0003': 1, 'OS-PLUG-GLOC-0009': 2, 'OS-PLUG-GLOC-0010': 3 };
+        fallo({ code: codes[error?.code] || 2 });
+      });
+    } else navigator.geolocation.getCurrentPosition(success, fallo, options);
   });
   document.getElementById('inc-form').addEventListener('submit', async ev=>{
     ev.preventDefault();
@@ -4485,6 +4540,7 @@ async function descargarConstanciaPDF(r, btn){
     const dir = document.getElementById('inc-dir').value.trim();
     if(desc.length < 10){ showToast('Describe la incidencia con al menos 10 caracteres.'); document.getElementById('inc-desc').focus(); return; }
     if(!dir){ showToast('Indica una dirección o referencia.'); document.getElementById('inc-dir').focus(); return; }
+    incPhotoVersion++;
     cancelarUbicacionIncidencia(); // Descartar una posición que llegue después de enviar el formulario.
     const btnSubmit = document.getElementById('inc-submit');
     form.dataset.busy = '1';
@@ -5059,6 +5115,44 @@ async function descargarConstanciaPDF(r, btn){
     regError.textContent = msg;
     regError.classList.add('show');
   }
+  const regCredentials = document.getElementById('reg-credentials');
+  function resetRegistrationPair(){
+    regCredentials.hidden = true;
+    regPass.value = '';
+    regPass2.value = '';
+    btnRegisterText.textContent = 'Comprobar titularidad';
+  }
+  for (const input of [regSuministro, regDni]) input.addEventListener('input', resetRegistrationPair);
+
+  async function checkRegistrationPair(suministro, dni, epoch, version) {
+    const vigente = () => epoch === sesionCliente.generation() && version === verificacionVersion &&
+      !regForm.hidden && suministro === regSuministro.value.trim() && dni === regDni.value;
+    if (!/^[0-9]{9}$/.test(suministro) || !/^[0-9]{8}$/.test(dni)) {
+      showRegError('Ingresa el suministro de 9 dígitos y el DNI de 8 dígitos.');
+      return;
+    }
+    btnRegister.disabled = true;
+    btnRegisterText.textContent = 'Comprobando…';
+    try {
+      const resp = await sesionCliente.authFetch('/api/auth/registration-eligibility', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ numero_suministro: suministro, dni })
+      });
+      const data = await resp.json().catch(() => null);
+      if (!vigente()) return;
+      if (!resp.ok || data?.estado !== 'ok') {
+        showRegError(data?.mensaje || 'No se pudo comprobar la titularidad. Intenta más tarde.');
+        return;
+      }
+      regCredentials.hidden = false;
+      regCorreo.focus();
+    } catch (error) {
+      if (vigente() && !esAbortado(error)) showRegError(error.message);
+    } finally {
+      btnRegister.disabled = false;
+      btnRegisterText.textContent = regCredentials.hidden ? 'Comprobar titularidad' : 'Crear cuenta';
+    }
+  }
   function mostrarRegistro(reintentar=false){
     if(registroPendiente && !reintentar){ mostrarVerificacion(); return; }
     verifyForm.hidden = true;
@@ -5072,7 +5166,8 @@ async function descargarConstanciaPDF(r, btn){
     authToLogin.hidden = false;
     regError.classList.remove('show');
     loginTitle.textContent = 'Crear cuenta';
-    regCorreo.focus();
+    resetRegistrationPair();
+    regSuministro.focus();
   }
   function mostrarLogin(){
     recuperacionClave.clear();
@@ -5306,6 +5401,7 @@ async function descargarConstanciaPDF(r, btn){
     const pass = regPass.value;
     const pass2 = regPass2.value;
     regError.classList.remove('show');
+    if(regCredentials.hidden){ await checkRegistrationPair(suministro, dni, _hmEpoch, registroVersion); return; }
     const msg = validarRegistro(correo, suministro, dni, pass, pass2);
     if(msg){
       showRegError(msg);
@@ -5364,7 +5460,10 @@ async function descargarConstanciaPDF(r, btn){
       btnRegisterText.textContent = 'Crear cuenta';
     }
 
-    }finally{btnRegister.disabled=false;btnRegisterText.textContent='Crear cuenta';_releaseForm();}
+    }finally{
+      btnRegisterText.textContent = regCredentials.hidden ? 'Comprobar titularidad' : 'Crear cuenta';
+      _releaseForm();
+    }
   });
   form.addEventListener('submit', async e=>{
     e.preventDefault();

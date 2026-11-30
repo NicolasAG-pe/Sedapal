@@ -90,7 +90,7 @@
       try{
         const headers={...rest.headers};
         if(['/api/auth/register','/api/auth/resend-verification','/api/auth/otp/register','/api/auth/otp/resend-verification'].includes(path))headers['X-Hidro-Auth-Contract']='otp-outbox-v1';
-        const response=await fetch(global.HMShared.apiUrl(path),{...rest,signal:controller.signal,headers});
+        const response=await global.HMShared.request(path,{...rest,signal:controller.signal,headers});
         guard();
         const read=async method=>{try{const value=await response[method]();guard();return value;}catch(error){throw errorFor(error);}finally{finish();}};
         return {ok:response.ok,status:response.status,headers:response.headers,json:()=>read('json'),blob:()=>read('blob')};

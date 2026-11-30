@@ -37,7 +37,8 @@ test('Candidato conserva identidad/certificado y restringe respaldo y red sin am
  assert.match(manifest, /android:allowBackup="false"/);
  assert.doesNotMatch(manifest, /android:allowBackup="true"/);
  assert.equal(manifest.split('\n').filter(line=>!additions.has(line.trim())&&!security.has(line.trim())).join('\n'),
-    old('android/app/src/main/AndroidManifest.xml').replace('android:allowBackup="true"', 'android:allowBackup="false"'));
+    old('android/app/src/main/AndroidManifest.xml').replace('android:allowBackup="true"', 'android:allowBackup="false"')
+      .replace('Capacitor pide estos permisos al usar navigator.geolocation.', 'Capacitor pide estos permisos al obtener la ubicación.'));
  assert.equal(current('android/variables.gradle'),old('android/variables.gradle'));
 });
 test('Capacitor conserva contenido empaquetado, esquema seguro y sin servidor remoto/OTA',()=>{

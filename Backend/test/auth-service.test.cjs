@@ -73,11 +73,11 @@ test('El servicio expone exactamente las rutas del dominio Auth y ninguna ajena'
             .filter(([, activo]) => activo).map(([metodo]) => metodo.toUpperCase() + ' ' + layer.route.path))
         .sort();
     const esperadas = ['GET /api/admin/padron', 'GET /api/admin/padron/:suministro/auditoria',
-        'POST /api/admin/padron', 'PATCH /api/admin/padron/:suministro', 'GET /api/auth/2fa', 'GET /api/auth/capabilities', 'GET /api/auth/password-recovery/capabilities',
+        'POST /api/admin/padron', 'POST /api/admin/padron/buscar', 'PATCH /api/admin/padron/:suministro', 'GET /api/auth/2fa', 'GET /api/auth/capabilities', 'GET /api/auth/password-recovery/capabilities',
         'GET /api/auth/session', 'GET /api/me/perfil', 'GET /api/perfil/:suministro', 'GET /live', 'GET /ready',
         'POST ' + PATH, 'POST /api/auth/2fa/confirm', 'POST /api/auth/2fa/disable', 'POST /api/auth/2fa/login',
         'POST /api/auth/2fa/recovery', 'POST /api/auth/2fa/setup', 'POST /api/auth/change-password',
-        'POST /api/auth/admin/login', 'POST /api/auth/login', 'POST /api/auth/otp/register', 'POST /api/auth/otp/resend-verification',
+        'POST /api/auth/admin/login', 'POST /api/auth/login', 'POST /api/auth/otp/register', 'POST /api/auth/registration-eligibility', 'POST /api/auth/otp/resend-verification',
         'POST /api/auth/password-recovery/complete', 'POST /api/auth/password-recovery/request',
         'POST /api/auth/password-recovery/verify', 'POST /api/auth/register', 'POST /api/auth/resend-verification',
         'POST /api/auth/verification-status', 'POST /api/auth/verify-email',
@@ -225,16 +225,21 @@ test('Revocación administrativa conserva respuestas y activa hooks tras el UPDA
     // id 99 = administrador; el resto de identidades sigue siendo usuario corriente
     const pool = fakePool([
         [/FROM usuarios u\s+LEFT JOIN suministros s/, (sql, params) => filaIdentidad(params[0] === 99 ? { id_usuario: 99, rol: 'admin', id_suministro: null, numero_suministro: null, mfa_activo: true, mfa_version: 1 } : {})],
-        [/UPDATE usuarios SET activo/, () => ({ rows: [{ id_usuario: 8, correo: 'otro@example.invalid', rol: 'usuario', fecha_registro: new Date(), activo: false }], rowCount: 1 })],
+        [/^(BEGIN|COMMIT|SET LOCAL)/, () => ({ rows: [], rowCount: null })],
+        [/SELECT 1 FROM usuarios u JOIN usuario_2fa/, () => ({ rows: [{}], rowCount: 1 })],
+        [/FROM usuarios WHERE id_usuario=.+ FOR UPDATE/, () => ({ rows: [{ id_usuario: 8, correo: 'otro@example.invalid',
+            rol: 'usuario', fecha_registro: new Date(), activo: true }], rowCount: 1 })],
+        [/UPDATE usuarios SET activo/, () => ({ rows: [], rowCount: 1 })],
         [/SELECT id_suministro FROM suministros WHERE id_usuario/, () => ({ rows: [{ id_suministro: 4 }], rowCount: 1 })]
     ]);
+    pool.connect = async () => ({ query: pool.query, release() {} });
     const s = await start(t, { pool, hooks });
     const admin = tokenDe({ id_usuario: 99, rol: 'admin', token_use: 'access', mfa_version: 1, amr: ['pwd','otp'] });
     const r = await s.fetch('/api/admin/usuarios/8/estado', { ...bearer(admin), method: 'PATCH',
         headers: { ...bearer(admin).headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ activo: false }) });
     assert.equal(r.status, 200);
     assert.equal((await r.json()).usuario.activo, false);
-    assert.deepEqual(hooks.eventos, [['suministro', 4], ['usuario', 8, 'desactivada']]);
+    assert.deepEqual(hooks.eventos, [['usuario', 8, 'desactivada'], ['suministro', 4]]);
     // Autodesactivación prohibida; activo inválido; id inválido
     assert.equal((await s.fetch('/api/admin/usuarios/99/estado', { method: 'PATCH', headers: { ...bearer(admin).headers, 'Content-Type': 'application/json' },
         body: JSON.stringify({ activo: false }) })).status, 409);

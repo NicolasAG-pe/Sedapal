@@ -5,6 +5,17 @@
     const base = String(global.HM_API_BASE || '').replace(/\/$/, '');
     return base + '/' + String(path).replace(/^\//, '');
   };
+  global.HMShared.request = async function (path, options) {
+    try {
+      return await fetch(global.HMShared.apiUrl(path), options);
+    } catch (error) {
+      if (error?.name !== 'TypeError') throw error;
+      const message = global.navigator?.onLine === false
+        ? 'Sin conexión a Internet. Comprueba tu conexión e inténtalo de nuevo.'
+        : 'No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.';
+      throw new Error(message);
+    }
+  };
   global.HMShared.createApi = function (session, onDenied) {
     const pending = new Set();
     function aborted() { return new DOMException('Petición cancelada.', 'AbortError'); }
@@ -28,7 +39,7 @@
           if (options.signal) options.signal.removeEventListener('abort', abort);
         };
         try {
-          const response = await fetch(global.HMShared.apiUrl(path), {
+          const response = await global.HMShared.request(path, {
             ...options, signal: controller.signal,
             headers: { ...options.headers, Authorization: 'Bearer ' + session.token() }
           });

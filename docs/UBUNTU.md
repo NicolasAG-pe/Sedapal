@@ -95,7 +95,7 @@ curl -fsS http://127.0.0.1:8280/api/health
 curl -fsS http://127.0.0.1:8281/api/auth/capabilities
 ```
 
-La imagen de API se comparte entre Gateway, Auth, Billing, Operations, Notifications, Realtime y los tres workers. Cada servicio usa su proceso y credenciales de dominio. `db-init` debe finalizar con código cero. PostgreSQL ejecuta `init.sql` al crear el volumen y `db-init` aplica las migraciones de la configuración, incluidas 016 y 017. El volumen `datos` conserva el padrón y la operación al reiniciar. Solo web y panel publican puertos en loopback.
+La imagen de API se comparte entre Gateway, Auth, Billing, Operations, Notifications, Realtime y los tres workers. Cada servicio usa su proceso y credenciales de dominio. `db-init` debe finalizar con código cero. PostgreSQL ejecuta `init.sql` al crear el volumen y `db-init` aplica las migraciones de la configuración, incluidas 016, 017 y 018. El volumen `datos` conserva el padrón y la operación al reiniciar. Solo web y panel publican puertos en loopback.
 
 Para poblar una base **nueva y vacía** de Compose, prepara la carga y ejecútala tras finalizar `db-init`. El comando comprueba el nombre de la base, su rol y que el padrón, los suministros y los usuarios están vacíos. Puedes añadir `--pares /ruta/privada/pares.tsv` al generador para usar los diez pares entregados en una instalación nueva. La clave nueva se usa para calcular sus huellas.
 

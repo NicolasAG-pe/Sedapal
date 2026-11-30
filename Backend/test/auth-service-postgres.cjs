@@ -32,7 +32,7 @@ for (const integrated of [false, true]) test(integrated
     const db = await (async () => {
         const { pool: base, connection } = await nuevaBase('ms_auth');
         await base.query(sql('init.sql'));
-        for (const migracion of ['003_verificacion_correo.sql', '006_correo_outbox.sql', '007_usuario_2fa.sql', '011_recuperacion_clave.sql', '016_padron_titularidad.sql', '017_acceso_administrativo.sql']) {
+        for (const migracion of ['003_verificacion_correo.sql', '006_correo_outbox.sql', '007_usuario_2fa.sql', '011_recuperacion_clave.sql', '016_padron_titularidad.sql', '017_acceso_administrativo.sql', '018_correo_autogestionado.sql']) {
             await base.query(sql('migrations/' + migracion));
             await base.query(sql('migrations/' + migracion)); // repetible
         }

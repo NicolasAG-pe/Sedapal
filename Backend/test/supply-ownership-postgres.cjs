@@ -26,7 +26,7 @@ for (const target of ['monolito', 'auth']) test('Padrón, OTP, sesión, recupera
     const { pool, connection } = await nuevaBase('titularidad');
     t.after(async () => pool.end());
     await pool.query(sql('init.sql'));
-    for (const migration of ['011_recuperacion_clave.sql', '016_padron_titularidad.sql', '016_padron_titularidad.sql', '017_acceso_administrativo.sql']) {
+    for (const migration of ['011_recuperacion_clave.sql', '016_padron_titularidad.sql', '016_padron_titularidad.sql', '017_acceso_administrativo.sql', '018_correo_autogestionado.sql']) {
         await pool.query(sql('migrations/' + migration));
     }
     const env = { ...fixture, DATABASE_URL: '', DB_HOST: connection.host, DB_PORT: String(connection.port),
@@ -186,13 +186,31 @@ for (const target of ['monolito', 'auth']) test('Padrón, OTP, sesión, recupera
     const newAccount = { numero_suministro: another, dni: anotherDni, correo: 'autorizado2@example.invalid' };
     await request(editPath, 200, { titular: 'Titular corregido' }, protectedToken, 'PATCH');
     await request(editPath, 409, { dni: '00000001' }, protectedToken, 'PATCH');
-    await request('admin/padron', 201, { ...holder, contacto_autorizado: newAccount.correo }, protectedToken);
+    await request('admin/padron', 201, holder, protectedToken);
+    await request('admin/padron', 409, holder, protectedToken);
+    const { rows: [stored] } = await pool.query(`SELECT p.dni_hmac,p.contacto_autorizado,p.sintetico,
+        p.correo_autogestionado,s.id_usuario FROM padron_suministros p JOIN suministros s USING(numero_suministro)
+        WHERE p.numero_suministro=$1`, [another]);
+    assert.equal(stored.contacto_autorizado, null);
+    assert.equal(stored.sintetico, false);
+    assert.equal(stored.correo_autogestionado, true);
+    assert.equal(stored.id_usuario, null);
+    assert.ok(createSupplyOwnership(env).matches(another, anotherDni, stored.dni_hmac));
+    const checkPair = (numero_suministro, dni, status) =>
+        request('auth/registration-eligibility', status, { numero_suministro, dni });
+    const wrong = await checkPair(another, '00000001', 409);
+    assert.deepEqual((await checkPair('123000123', anotherDni, 409)).data, wrong.data);
+    assert.deepEqual((await checkPair(another, anotherDni, 200)).data, { estado: 'ok' });
     await register(409, { ...newAccount, dni: '00000001' });
     assert.equal((await otpWorker.procesarUno()).estado, 'vacio');
-    const pending = await register(202, newAccount);
+    const contenders = await Promise.all([register(undefined, newAccount),
+        register(undefined, { ...newAccount, correo: 'paralelo@example.invalid' })]);
+    assert.deepEqual(contenders.map(result => result.status).sort(), [202, 429]);
+    const pending = contenders.find(result => result.status === 202);
+    const winningEmail = contenders[0].status === 202 ? newAccount.correo : 'paralelo@example.invalid';
     await request('auth/login', 401, { numero_suministro: another, dni: anotherDni, password });
     assert.equal((await otpWorker.procesarUno()).estado, 'aceptado');
-    assert.equal(outgoing.at(-1).to[0], newAccount.correo);
+    assert.equal(outgoing.at(-1).to[0], winningEmail);
     const newCode = outgoing.at(-1).text.match(/: (\d{6})/)[1];
     await request('auth/verify-email', 201, { registro_id: pending.data.registro_id, codigo: newCode });
     const newLogin = await request('auth/login', 200, { numero_suministro: another, dni: anotherDni, password });
@@ -201,6 +219,27 @@ for (const target of ['monolito', 'auth']) test('Padrón, OTP, sesión, recupera
     assert.equal(newRegistry.items[0].titular, holder.titular);
     assert.equal(newRegistry.items[0].registrado, true);
     assert.equal(newRegistry.items[0].dni_mascarado, '••••••••');
+    assert.equal(newRegistry.items[0].correo_cuenta, winningEmail);
+    await checkPair(another, anotherDni, 409);
+    await request('admin/padron/buscar', 403, { dni: anotherDni }, newLogin.data.token);
+    const anotherHolder = { ...holder, numero_suministro: '987100127' };
+    await request('admin/padron', 201, anotherHolder, protectedToken);
+    const byDni = await request('admin/padron/buscar', 200, { dni: anotherDni }, protectedToken);
+    assert.deepEqual(byDni.data.items.map(item => item.numero_suministro), [another, anotherHolder.numero_suministro]);
+    const byEmail = await request('admin/padron/buscar', 200, { correo: winningEmail.toUpperCase() }, protectedToken);
+    assert.deepEqual(byEmail.data.items, [newRegistry.items[0]]);
+    assert.ok(!JSON.stringify(byDni.data).includes(anotherDni));
+    const statePath = 'admin/usuarios/' + newLogin.data.usuario.id_usuario + '/estado';
+    await request(statePath, 403, { activo: false }, newLogin.data.token, 'PATCH');
+    await request(statePath, 200, { activo: false }, protectedToken, 'PATCH');
+    await request('auth/session', 403, null, newLogin.data.token);
+    await request('auth/login', 403, { numero_suministro: another, dni: anotherDni, password });
+    const suspended = await request('admin/padron?suministro=' + another, 200, null, protectedToken);
+    assert.equal(suspended.data.items[0].registrado, true);
+    assert.equal(suspended.data.items[0].cuenta_activa, false);
+    await request(statePath, 200, { activo: true }, protectedToken, 'PATCH');
+    await request('auth/session', 401, null, newLogin.data.token);
+    await request('auth/login', 200, { numero_suministro: another, dni: anotherDni, password });
     const { data: newHistory } = await request('admin/padron/' + another + '/auditoria', 200, null, protectedToken);
     assert.ok(newHistory.items.some(event => event.accion === 'alta'));
     assert.ok(newHistory.items.some(event => event.accion === 'vinculacion'));
@@ -228,7 +267,7 @@ for (const target of ['monolito', 'auth']) test('Padrón, OTP, sesión, recupera
     assert.equal(denied.data.estado, 'error');
 });
 
-test('El modo producción exige contacto autorizado incluso con un registro sintético', async () => {
+test('Producción exige el contacto si existe y permite correo nuevo solo por suministro', async () => {
     const production = createSupplyOwnership({ ...fixture, NODE_ENV: 'production' });
     const supply = '987100123';
     const dni = dniFor(supply);
@@ -237,7 +276,10 @@ test('El modo producción exige contacto autorizado incluso con un registro sint
     const client = { query: async () => ({ rows: [entry] }) };
     assert.equal(production.demo, false);
     assert.equal(await production.claimable(client, supply, email, { dni }), null);
+    entry.correo_autogestionado = true;
+    assert.equal(await production.claimable(client, supply, email, { dni }), entry);
     entry.contacto_autorizado = email;
+    assert.equal(await production.claimable(client, supply, 'otro@example.invalid', { dni }), null);
     assert.equal(await production.claimable(client, supply, email, { dni }), entry);
     assert.equal(createSupplyOwnership({}).matches(supply, dni, entry.dni_hmac), false);
 });

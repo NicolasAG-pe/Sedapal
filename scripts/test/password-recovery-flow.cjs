@@ -299,6 +299,7 @@ test(
       const address = "asistente-feria@example.invalid";
       await signUp.locator("#reg-suministro").fill(supply);
       await signUp.locator("#reg-dni").fill(dniFor(supply));
+      await signUp.locator("#btn-register").click();
       await signUp.locator("#reg-correo").fill(address);
       await signUp.locator("#reg-pass").fill("FixtureFerias87");
       await signUp.locator("#reg-pass2").fill("FixtureFerias87");

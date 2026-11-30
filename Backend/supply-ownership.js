@@ -23,6 +23,19 @@ function createSupplyOwnership(env = process.env) {
             crypto.timingSafeEqual(candidate, stored);
     }
 
+    function acceptsNewEmail(entry) {
+        return (entry.sintetico && demo) || (!entry.contacto_autorizado && entry.correo_autogestionado);
+    }
+
+    async function checkPair(client, supply, dni) {
+        const { rows: [entry] } = await client.query(`
+            SELECT p.dni_hmac, p.sintetico, p.contacto_autorizado, p.correo_autogestionado
+            FROM padron_suministros p LEFT JOIN suministros s USING (numero_suministro)
+            WHERE p.numero_suministro=$1 AND p.habilitado AND s.id_usuario IS NULL`, [supply]);
+        return !!entry && matches(supply, dni, entry.dni_hmac) &&
+            (!!entry.contacto_autorizado || acceptsNewEmail(entry));
+    }
+
     async function claimable(client, supply, email, proof) {
         const { rows: [entry] } = await client.query(`
             SELECT p.*, s.id_usuario,
@@ -30,7 +43,7 @@ function createSupplyOwnership(env = process.env) {
             FROM padron_suministros p LEFT JOIN suministros s USING (numero_suministro)
             WHERE p.numero_suministro=$1 FOR UPDATE OF p`, [supply, email]);
         if (!entry?.habilitado || entry.id_usuario || entry.correo_ocupado) return null;
-        if (!(entry.sintetico && demo) && entry.contacto_autorizado !== email) return null;
+        if (!acceptsNewEmail(entry) && entry.contacto_autorizado !== email) return null;
         if (Object.hasOwn(proof, 'dni') && !matches(supply, proof.dni, entry.dni_hmac)) return null;
         if (Object.hasOwn(proof, 'revision') && entry.revision !== proof.revision) return null;
         return entry;
@@ -46,7 +59,7 @@ function createSupplyOwnership(env = process.env) {
         return row && matches(supply, dni, row.dni_hmac) ? normalizeEmail(row.correo) : null;
     }
 
-    return { enabled, demo, digest, matches, claimable, verifiedContact };
+    return { enabled, demo, digest, matches, checkPair, claimable, verifiedContact };
 }
 
 // El parser puede incluir fragmentos del cuerpo inválido dentro del error.

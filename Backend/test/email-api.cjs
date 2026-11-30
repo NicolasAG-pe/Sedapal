@@ -12,6 +12,7 @@ async function iniciar({ autoDrain = true, registrationEnabled = process.env.EMA
     await db.query(schemaSql || sql('init.sql'));
     await db.query(sql('migrations/016_padron_titularidad.sql'));
     await db.query(sql('migrations/017_acceso_administrativo.sql'));
+    await db.query(sql('migrations/018_correo_autogestionado.sql'));
     const authSecret = crypto.randomBytes(32).toString('hex');
     Object.assign(process.env, fixtureEnv, { DATABASE_URL: '', DB_HOST: connection.host, DB_PORT: String(connection.port),
         POSTGRES_DB: connection.database, POSTGRES_USER: connection.user, POSTGRES_PASSWORD: connection.password,
