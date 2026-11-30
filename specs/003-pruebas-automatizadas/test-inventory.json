@@ -92,6 +92,8 @@
         "Backend/test/password-recovery.cjs",
         "Backend/test/payment-operations.cjs",
         "Backend/test/push.cjs",
+        "Backend/test/receipt-concurrency.cjs",
+        "Backend/test/receipt-profile-compat.cjs",
         "Backend/test/supply-ownership-postgres.cjs",
         "Backend/test/two-factor-admin.cjs",
         "Backend/test/yape-pilot.cjs",
@@ -1528,7 +1530,7 @@
     },
     {
       "path": "Backend/test/receipt-concurrency.cjs",
-      "sha256": "168c7fd6d884b6ba2270139881ba8991a7c22c7f20d73119e0aa1ce1bdc6fe2f",
+      "sha256": "6d9f6d157e2404cccb0d47b6d86eceb805657752729cb402552ab8a040800c1b",
       "type": "integracion",
       "group": "integration",
       "nodeTest": true,
@@ -1541,6 +1543,7 @@
         "node:assert/strict",
         "node:crypto",
         "./email-api.cjs",
+        "./admin-access-fixture.cjs",
         "node:child_process",
         "./Backend/server",
         "node:path"
@@ -1582,7 +1585,7 @@
     },
     {
       "path": "Backend/test/receipt-profile-compat.cjs",
-      "sha256": "25bcea26ce259b7c5fce3da87b157e178b15c375879938b10402c87c402fff15",
+      "sha256": "b136aabbd7f66f804a694502b40b47e5c79641e08127f64d51e6afbf3c72b585",
       "type": "integracion",
       "group": "integration",
       "nodeTest": true,
@@ -1598,7 +1601,8 @@
         "pg",
         "./email-schema.cjs",
         "../receipt-transactions",
-        "./email-api.cjs"
+        "./email-api.cjs",
+        "./admin-access-fixture.cjs"
       ],
       "environmentNames": [],
       "legacyNpm": [],
@@ -3714,6 +3718,8 @@
         "Backend/test/password-recovery.cjs",
         "Backend/test/payment-operations.cjs",
         "Backend/test/push.cjs",
+        "Backend/test/receipt-concurrency.cjs",
+        "Backend/test/receipt-profile-compat.cjs",
         "Backend/test/supply-ownership-postgres.cjs",
         "Backend/test/two-factor-admin.cjs",
         "Backend/test/yape-pilot.cjs",
