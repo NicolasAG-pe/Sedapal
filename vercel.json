@@ -9,6 +9,7 @@
       "feature/verificacion-correo": false,
       "integration/avance-18": false,
       "main": false,
+      "fix/revision-130": false,
       "feature/titularidad": false,
       "fix/hidrobot-groq-referencias-124": false,
       "fix/estabilizacion-android-124": false,
