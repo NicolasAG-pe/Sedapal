@@ -146,6 +146,7 @@ body:not(.login-seen) #view-login.active .brand-logo,body:not(.login-seen) #view
  .sidebar{visibility:hidden;transition:transform 200ms var(--ease-out),visibility 0s 200ms}.shell.nav-open .sidebar{visibility:visible;transition-delay:0s}
  .mobile-tabs .nav-item{font-size:.75rem}
 }
+@media(max-width:359px){.mobile-tabs [data-sec="incidencias"] span{font-size:clamp(.625rem,3.125vw,.75rem)}}
 @media(max-width:640px){#sec-inicio .quick-grid{grid-template-columns:repeat(3,minmax(0,1fr))}#sec-inicio .quick-body b{font-size:.8125rem}.client-greeting .btn{font-size:.75rem}.activity-copy small{font-size:.75rem}.bar-label,.bar-val{font-size:.65rem}}
 .invoice summary{cursor:pointer;font-size:.82rem;font-weight:650;color:var(--muted);min-height:44px;padding:10px 0}.invoice summary:focus-visible{outline:3px solid var(--primary);outline-offset:2px}.invoice .hint{margin:6px 0 14px}.alert-leak .hm-icon{vertical-align:middle;width:18px}
 .client-greeting #btn-replay-tutorial:focus-visible{outline-offset:-3px}

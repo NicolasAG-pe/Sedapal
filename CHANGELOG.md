@@ -2,6 +2,7 @@
 
 ## 1.3.0 · Revisión Android 12
 
+- La barra inferior del cliente muestra «Incidencias».
 - La release exige la configuración de Firebase del paquete oficial y conserva el certificado original. Lab conserva su aplicación y API locales.
 - Registro en dos pasos: comprobar suministro y DNI, luego elegir correo y confirmar el OTP. La migración 018 conserva la política existente por suministro.
 - El padrón admite búsqueda exacta por suministro, DNI o correo, con el DNI enmascarado. Las cuentas suspendidas conservan historial y sus sesiones previas quedan revocadas.
