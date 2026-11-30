@@ -13,7 +13,7 @@
       const message = global.navigator?.onLine === false
         ? 'Sin conexión a Internet. Comprueba tu conexión e inténtalo de nuevo.'
         : 'No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.';
-      throw new Error(message);
+      throw new TypeError(message);
     }
   };
   global.HMShared.createApi = function (session, onDenied) {

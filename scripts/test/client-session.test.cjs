@@ -38,8 +38,8 @@ test('API anterior se detecta antes de enviar el registro; sin restaurar JWT loc
 test('Red interrumpida: mensaje en español y sesión intacta en rutas públicas y privadas', async () => {
  const f = fixture(async () => { throw new TypeError('Failed to fetch'); }, false);
  f.session.set('fixture-token','usuario');
- await assert.rejects(f.session.authFetch('/api/auth/registration-eligibility'), /Sin conexión a Internet/);
- await assert.rejects(f.session.fetch('/api/me/recibos'), /Sin conexión a Internet/);
+ await assert.rejects(f.session.authFetch('/api/auth/registration-eligibility'), { name: 'TypeError', message: /Sin conexión a Internet/ });
+ await assert.rejects(f.session.fetch('/api/me/recibos'), { name: 'TypeError', message: /Sin conexión a Internet/ });
  assert.equal(f.session.isUser(), true);
  assert.equal(f.denied(), 0);
 });

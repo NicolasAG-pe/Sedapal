@@ -265,7 +265,7 @@ test(
           await p.locator('[data-sec="admin-padron"]').click();
           const row = p.locator("#padron-rows tr").filter({ hasText: a.numero_suministro });
           await row.waitFor();
-          assert.match(await row.textContent(), /••••••••.*Registrado/);
+          assert.match(await row.textContent(), /••••••••.*Registrada/);
           await row.getByRole("button", { name: "Historial" }).click();
           await p.getByText("Cuenta vinculada", { exact: false }).waitFor();
           ok("Admin abrió el padrón con 2FA, DNI enmascarado e historial de vinculación");

@@ -2695,7 +2695,7 @@
     },
     {
       "path": "scripts/test/client-session.test.cjs",
-      "sha256": "65b4303d3236bec9cb03199a84b6d2b265da19daf97de27d4fd89a6f45867c2f",
+      "sha256": "4da8a039206593cadfa0034f99687a837b8db70ee2cd2798107fc795ae5c5e0a",
       "type": "unitaria",
       "group": "unit",
       "nodeTest": true,
@@ -3028,7 +3028,7 @@
     },
     {
       "path": "scripts/test/password-recovery-flow.cjs",
-      "sha256": "a562f53969a58daf51ddc03a013a74ecb051aa06bee6c9d06a7df036f0ed15fd",
+      "sha256": "4a80e1260b7fcb0f7f2e7d36ebf03d6cce13c9073025cef9bba3cd912989c7c9",
       "type": "E2E/navegador",
       "group": null,
       "nodeTest": true,
