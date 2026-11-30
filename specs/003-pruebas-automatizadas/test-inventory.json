@@ -1847,6 +1847,7 @@
         "scripts/test/android-otp-native.cjs",
         "scripts/test/android-transition.cjs",
         "scripts/test/client-checks.cjs",
+        "scripts/test/k8s-integration.test.cjs",
         "scripts/test/password-recovery-flow.cjs"
       ],
       "risk": "NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso"
@@ -2990,7 +2991,7 @@
     },
     {
       "path": "scripts/test/k8s-integration.test.cjs",
-      "sha256": "f86435049fecc2da551a36474cc451cb84ad7ae6f2802d6f239a6c6ee247b7d6",
+      "sha256": "a12151cf9589b278c8678d4bbb692fd59debb0ee50e9cf90b9798fb131123a6f",
       "type": "integracion",
       "group": null,
       "nodeTest": true,
@@ -3007,6 +3008,8 @@
         "node:child_process",
         "../../Backend/test/email-schema.cjs",
         "../../Backend/test/email-api.cjs",
+        "../../Backend/supply-ownership",
+        "../../Backend/test/supply-ownership-fixture.cjs",
         "../../Backend/email-registration"
       ],
       "environmentNames": [
@@ -3923,6 +3926,7 @@
         "scripts/test/android-otp-native.cjs",
         "scripts/test/android-transition.cjs",
         "scripts/test/client-checks.cjs",
+        "scripts/test/k8s-integration.test.cjs",
         "scripts/test/password-recovery-flow.cjs"
       ],
       "managedGroup": null
