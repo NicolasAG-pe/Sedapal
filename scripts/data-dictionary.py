@@ -40,7 +40,9 @@ DESCRIPTIONS = {
  'recuperaciones_clave':'Solicitudes temporales de recuperación de contraseña.',
  'recuperacion_clave_outbox':'Cola cifrada de códigos/avisos de recuperación.',
  'push_dispositivos':'Dispositivos, consentimiento, preferencias y token cifrado.',
- 'push_entregas':'Cola de entregas push y revisiones de dispositivo.'
+ 'push_entregas':'Cola de entregas push y revisiones de dispositivo.',
+ 'padron_suministros':'Padrón de titularidad: suministro, huella HMAC del DNI, contacto autorizado y política de correo autogestionado.',
+ 'padron_auditoria':'Auditoría de altas y cambios administrativos del padrón.'
 }
 
 def compact(s):
@@ -208,9 +210,9 @@ def model():
     base=('Base-de-Datos/init.sql',init.split(MARKER)[0])
     profiles={
         'laboratorio-init':[('Base-de-Datos/init.sql',init)],
-        'laboratorio-ampliado':[('Base-de-Datos/init.sql',init),migration(11),migration(12)],
+        'laboratorio-ampliado':[('Base-de-Datos/init.sql',init),migration(11),migration(12),migration(16),migration(17),migration(18)],
         'produccion-minima':[base,migration(7),migration(8),migration(14)],
-        'produccion-extendida':[base,migration(7),migration(8),migration(11),migration(12),migration(13),migration(14)]
+        'produccion-extendida':[base,migration(7),migration(8),migration(11),migration(12),migration(13),migration(14),migration(16),migration(17),migration(18)]
     }
     return dict(schemaVersion=1,method='Extracción estática; no ejecutado en PostgreSQL. Nombres implícitos derivados pendientes de catálogo.',sources=manifest,profiles={name:parse(sources) for name,sources in profiles.items()})
 

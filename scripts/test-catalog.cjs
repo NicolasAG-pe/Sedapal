@@ -99,7 +99,7 @@ function inventory() {
         overlappingLegacy: entries.filter(e => e.legacyNpm.length > 1).map(e => ({ path: e.path, scripts: e.legacyNpm })),
         noDirectLegacyNpm: entries.filter(e => !e.legacyNpm.length).map(e => ({ path: e.path, referencedBy: e.referencedBy, managedGroup: e.group })) };
 }
-const target = path.join(root, 'specs/003-pruebas-automatizadas/test-inventory.json');
+const target = path.join(root, 'docs/test-inventory.json');
 function markdown(data) {
     return '# Inventario TEST-01\n\nGenerado por `node scripts/test-catalog.cjs --write`. Clasificación revisada para listas explícitas; señales estáticas fuera de ellas no acreditan ejecución.\n\n' +
         data.entries.length + ' archivos (incluye helpers). Duplicados exactos: ' + data.exactDuplicates.length + '. Sin entrada npm histórica directa: ' + data.noDirectLegacyNpm.length + '. Ver JSON para imports, variables, referencias y scripts. Los hashes detectan deriva de contenido.\n\n' +

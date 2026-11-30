@@ -1,13 +1,22 @@
-# Integración continua: estado y operación
+# Integración continua
 
-Referencia: `main` en `4f15173`, comprobada el 2026-11-11. La [ejecución 43121800154](https://github.com/NicolasAG-pe/Sedapal/actions/runs/43121800154), correspondiente a `3484fe5` de `correcciones` integrado mediante el PR #30, terminó con éxito en sus dos jobs: **Unitarias y contratos (Node 22)** e **Integración sintética (PostgreSQL 18)**. No se encontró un run con `head_branch=main` en la consulta de esta revisión; la evidencia corresponde al commit de la rama integrada.
+El workflow [.github/workflows/ci.yml](../.github/workflows/ci.yml) se ejecuta en `ubuntu-24.04` con Node.js 22. No tiene secretos ni pasos de despliegue.
 
-El [workflow](../.github/workflows/ci.yml) usa Node 22 en ubuntu-24.04. `safe` instala Backend mediante `npm ci` desde lockfile, comprueba el catálogo y ejecuta `npm test -- --report`. `integration` depende de `safe` y crea PostgreSQL 18 temporal. No instala herramientas Android. Acciones fijadas por SHA, timeout de 10 minutos por job y concurrencia por referencia.
+| Job | Contenido |
+|---|---|
+| **Unitarias y contratos (Node 22)** | `npm ci` de Backend desde el lockfile, comprobación del inventario (`test-catalog.cjs --check`) y `npm test -- --report` |
+| **Integración sintética (PostgreSQL 18)** | Depende del anterior. Crea un PostgreSQL 18 efímero en tmpfs con fixtures sintéticos y ejecuta la suite de integración. |
 
-Eventos: PR hacia `main` (incluidos Draft abiertos y sincronizados), push a `chore/**`, `feature/**`, `fix/**` e `integration/**`, y `workflow_dispatch`. Una rama `docs/**` se verifica al abrir o actualizar su PR; su push no coincide con esos patrones. Permisos `contents: read`, checkout sin credenciales persistidas, sin pasos de despliegue. PostgreSQL usa fixtures sintéticos, tmpfs y puerto loopback dinámico. Solo se publican JUnit/run.json con retención de siete días.
+- **Eventos:** pull requests hacia `main`, push a `chore/**`, `feature/**`, `fix/**` e `integration/**` y ejecución manual.
+- **Seguridad:** permisos `contents: read`, checkout sin credenciales persistidas, acciones fijadas por SHA, 10 minutos máximo por job y concurrencia por referencia.
+- **Artefactos:** solo JUnit y `run.json`, conservados siete días.
 
-El checker local `node scripts/check-ci.cjs --self-test` requiere un parser YAML disponible; no sustituye Actions. [Comandos y límites de pruebas](TESTING.md).
+La comprobación local del workflow es `node scripts/check-ci.cjs --self-test` y necesita un parser YAML disponible.
 
-Antes de publicar una rama o un Draft PR, comprobar las automatizaciones externas y excluir la rama en ambos archivos Vercel cuando corresponda. El workflow no despliega, pero proveedores conectados pueden reaccionar al mismo evento. Seguir [AGENTS.md](../AGENTS.md) y [despliegue](DEPLOYMENT.md); no hacer merge ni desplegar sin autorización explícita.
+## Última ejecución de la versión
 
-Los informes [CI-01](../specs/004-integracion-continua/validation.md), [auditoría de prepublicación](../specs/004-integracion-continua/prepublication.md) y [cierre SDD](pruebas/cierre-sdd-120.md) conservan el estado histórico de sus sesiones. Sus pendientes no describen por sí solos el estado remoto actual ni se cierran retroactivamente con un run de otro SHA.
+La R12 se integró con el [PR #46](https://github.com/NicolasAG-pe/Sedapal/pull/46). Su [ejecución 46467593559](https://github.com/NicolasAG-pe/Sedapal/actions/runs/46467593559) sobre `569ad64` terminó correctamente en ambos jobs.
+
+## Despliegues
+
+La CI no despliega, pero un push puede activar integraciones externas conectadas al repositorio. Antes de publicar una rama nueva, añádela con `false` en `git.deploymentEnabled` de los dos `vercel.json`. Ver [DEPLOYMENT](DEPLOYMENT.md#control-de-despliegues).

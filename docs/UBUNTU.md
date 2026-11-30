@@ -1,6 +1,6 @@
-# Ubuntu Server limpio · Exposición final de Software I
+# Ubuntu Server limpio
 
-La exposición es el jueves 3 de diciembre de 2026. Este procedimiento construye el cliente web, el panel y la API desde el ZIP. El perfil de seis servicios usa PostgreSQL local, correo simulado para direcciones `@example.invalid` y push simulado. La instalación real conserva su configuración de correo y exige el contacto autorizado del padrón.
+Instalación desde cero de Hidro-Mejora 1.3.0 R12 en Ubuntu Server con Docker Compose y Kubernetes (kind). Este procedimiento construye el cliente web, el panel y la API desde el ZIP. El perfil de seis servicios usa PostgreSQL local, correo simulado para direcciones `@example.invalid` y push simulado. La instalación real conserva su configuración de correo y exige el contacto autorizado del padrón.
 
 ## 1. Requisitos e instalación
 
@@ -57,22 +57,25 @@ Mantén kind y kubectl en un directorio del usuario. [Guía oficial de kind](htt
 
 ## 2. Obtener el código y configurar el laboratorio
 
-Transfiere `Hidro-Mejora-1.3.0-fuente.zip` y su archivo de verificación al directorio personal del usuario de despliegue. Usa un directorio nuevo y entra en la carpeta que contiene `compose.services.yaml`. El ZIP incluye Dockerfiles, archivos lock, migraciones, plantillas, clientes y scripts. Las claves se generan en el servidor y se guardan en archivos privados.
+Descarga el ZIP fuente de la [release v1.3.0-r12](https://github.com/NicolasAG-pe/Sedapal/releases/tag/v1.3.0-r12) y su archivo de verificación en el directorio personal del usuario de despliegue. Usa un directorio nuevo y entra en la carpeta que contiene `compose.services.yaml`. El ZIP incluye Dockerfiles, archivos lock, migraciones, plantillas, clientes y scripts. Las claves se generan en el servidor y se guardan en archivos privados.
 
 ```bash
 cd "$HOME"
-sha256sum -c Hidro-Mejora-1.3.0-fuente.zip.sha256
+base=https://github.com/NicolasAG-pe/Sedapal/releases/download/v1.3.0-r12
+curl -fLO "$base/Hidro-Mejora-1.3.0-r12-fuente.zip"
+curl -fLO "$base/Hidro-Mejora-1.3.0-r12-fuente.zip.sha256"
+sha256sum -c Hidro-Mejora-1.3.0-r12-fuente.zip.sha256
 mkdir -p "$HOME/hidro"
-(umask 022 && unzip -n Hidro-Mejora-1.3.0-fuente.zip -d "$HOME/hidro")
-cd "$HOME/hidro/Hidro-Mejora-1.3.0"
+(umask 022 && unzip -n Hidro-Mejora-1.3.0-r12-fuente.zip -d "$HOME/hidro")
+cd "$HOME/hidro/Hidro-Mejora-1.3.0-r12"
 test -f compose.services.yaml
 ```
 
-Una vez publicada una referencia oficial, también se puede obtener por Git. Durante el ensayo previo usa el ZIP entregado.
+También se puede obtener por Git desde el tag de la release.
 
 ```bash
-(umask 022 && git clone --branch v1.3.0 https://github.com/NicolasAG-pe/Sedapal.git Hidro-Mejora-1.3.0)
-cd Hidro-Mejora-1.3.0
+(umask 022 && git clone --branch v1.3.0-r12 https://github.com/NicolasAG-pe/Sedapal.git Hidro-Mejora-1.3.0-r12)
+cd Hidro-Mejora-1.3.0-r12
 git rev-parse HEAD
 ```
 
@@ -106,7 +109,7 @@ docker compose --env-file .env.services -f compose.services.yaml exec -T db \
   psql -X -v ON_ERROR_STOP=1 -U hm_fixture -d hm_micro_lab < .local/demo-compose/semilla.sql
 ```
 
-Los accesos están en `.local/demo-compose/pares.tsv` y `.local/demo-compose/admin.txt`. Antes de abrir el panel, [aprovisiona el código administrativo y el 2FA](ACCESO-ADMIN.md). Si ya tienes la base privada de la exposición en el equipo de origen, usa el [arranque de esa base](TITULARIDAD.md#arrancar-la-base-de-demo-existente).
+Los accesos están en `.local/demo-compose/pares.tsv` y `.local/demo-compose/admin.txt`. Antes de abrir el panel, [aprovisiona el código administrativo y el 2FA](ACCESO-ADMIN.md).
 
 ## 4. Desplegar los seis servicios en un clúster kind nuevo
 
@@ -158,19 +161,19 @@ ssh -NT -o ExitOnForwardFailure=yes \
   -L 127.0.0.1:8280:127.0.0.1:8380 -L 127.0.0.1:8281:127.0.0.1:8381 "$USUARIO@$SERVIDOR"
 ```
 
-Abre `http://127.0.0.1:8280` y `http://127.0.0.1:8281` en la estación. Comprueba `curl -fsS http://127.0.0.1:8280/api/health`. Para Android Lab usa un dispositivo Android 7 o posterior, Platform-Tools, USB y un equipo de confianza. Conecta el cable, acepta temporalmente su autorización de depuración e instala la APK **Lab** verificada cuando el propietario autorice la instalación.
+Abre `http://127.0.0.1:8280` y `http://127.0.0.1:8281` en la estación. Comprueba `curl -fsS http://127.0.0.1:8280/api/health`. Para Android Lab usa un dispositivo Android 7 o posterior, Platform-Tools, USB y un equipo de confianza. Conecta el cable, acepta temporalmente su autorización de depuración e instala la APK **Lab** verificada cuando el propietario autorice la instalación. La APK Lab no se publica en la release: se compila con la [guía Android](ANDROID.md#debug-lab-y-release) o se entrega junto con su `.sha256`.
 
 ```bash
-sha256sum -c SHA256SUMS
+sha256sum -c Hidro-Mejora-1.3.0-r12-lab.apk.sha256
 adb devices -l
-adb -d install -r Hidro-Mejora-1.3.0-lab.apk
+adb -d install -r Hidro-Mejora-1.3.0-r12-lab.apk
 adb -d reverse tcp:8280 tcp:8280
 adb -d reverse --list
 ```
 
 Abre **Hidro-Mejora Lab**. El destino fijo en Android es su propio `http://127.0.0.1:8280`. ADB lo redirige a la estación y SSH lleva el tráfico cifrado hasta el servidor. Cambiar a otro Ubuntu solo requiere ajustar `SERVIDOR` y retomar el túnel. Al terminar, desconecta el USB y cierra SSH. Para Compose ejecutado en la misma estación, ADB puede redirigir ese puerto directamente. Usa cuentas sintéticas. [Reenvío de puertos Android](https://developer.android.com/develop/ui/views/layout/webapps/access-local-server#adb-reverse) · [Compilar las dos APK](ANDROID.md#debug-lab-y-release).
 
-La APK **release** usa la API HTTPS oficial. La compilación y su verificación son locales. El ensayo físico con USB y SSH queda pendiente.
+La APK **oficial** usa la API HTTPS de producción y no se conecta a este laboratorio.
 
 ## 6. Diagnóstico
 

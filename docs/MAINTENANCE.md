@@ -8,10 +8,7 @@ El volumen lógico es `postgres_data`; la instalación Compose `sedapal` utiliza
 
 Producción Neon es independiente. No restaurar automáticamente un respaldo local sobre Neon ni viceversa. No usar la base original para tests con writes.
 
-La rama de verificación prepara una [política de retención de correo](retencion-correo.md)
-conservando al menos 24 horas después del vencimiento de la solicitud. Su limpieza
-solo se ha probado en bases sintéticas nuevas; no se ejecuta al arrancar ni tiene
-programación activa. No autoriza mantenimiento sobre bases existentes.
+La retención de correo conserva cada solicitud al menos 24 horas después de su vencimiento. La limpieza es manual (`npm run maintenance:email`); no se ejecuta al arrancar ni está programada.
 
 ## Respaldo y verificación
 
@@ -60,7 +57,7 @@ No usar `--clean` ni restauraciones destructivas como procedimiento rutinario. U
 - PDF de pruebas: `npm run test:documents`, con Poppler; salidas en artifacts.
 - Android: caches/builds bajo artifacts; antes de limpiar conservar APK distribuidos, checksums y evidencia relevante. La identidad release no es un archivo reconstruible.
 
-Una coincidencia de hash no autoriza eliminar un recurso necesario por ruta/densidad. Revisar referencias y distinguir fuentes, copias de runtime, respaldo único y cache. No ejecutar git clean/reset ni limpiar carpetas privadas como mantenimiento normal. [LIMPIEZA-SEDAPAL](LIMPIEZA-SEDAPAL.md) es antecedente fechado, no una autorización de nuevas eliminaciones.
+Una coincidencia de hash no autoriza eliminar un recurso necesario por ruta/densidad. Revisar referencias y distinguir fuentes, copias de runtime, respaldo único y cache. No ejecutar git clean/reset ni limpiar carpetas privadas como mantenimiento normal.
 
 ## Actualizaciones
 
@@ -85,9 +82,6 @@ Toda actualización APK debe conservar applicationId e identidad permanente, aum
 
 Revisar logs localmente y redactarlos antes de compartir; la aplicación no garantiza que todos los errores internos sean libres de datos sensibles. Más cobertura en [TESTING](TESTING.md).
 
-## Outbox de correo (avance 14, sin activación)
+## Outbox de correo
 
-El [trabajador independiente](correo-outbox.md) procesa eventos confirmados;
-no se activa desde la API, Compose ni cron. La retención protege eventos activos
-y solo elimina la outbox terminal con su solicitud elegible. La recuperación,
-rotación de clave y habilitación futura requieren el procedimiento de esa guía.
+El worker de correo (`Backend/workers/email-outbox.cjs`) procesa los mensajes confirmados en la outbox y los entrega mediante Gmail. En Render se ejecuta en el mismo contenedor que la API cuando `EMAIL_WORKER_ENABLED=1` y `EMAIL_WORKER_SHARED_CONTAINER=1`. La limpieza de solicitudes vencidas es manual: `npm run maintenance:email` ([email-cleanup.cjs](../Backend/maintenance/email-cleanup.cjs)). Conserva los eventos activos y solo elimina las entradas terminales elegibles.

@@ -1,7 +1,6 @@
 # Custodia, respaldo y rotación de claves TOTP
 
-Procedimiento preparado y ensayado **solo en laboratorio**. No autoriza su
-ejecución en Render/Neon; 007 continúa pendiente en producción.
+Procedimiento ensayado en laboratorio con claves sintéticas. En producción (Render y Neon), ejecútalo solo con un respaldo verificado y autorización del responsable del despliegue.
 
 ## Formatos y custodia
 
@@ -44,7 +43,7 @@ claves incorrectas y sobrescrituras; únicamente muestra el estado de la operaci
 Identificar y registrar fecha/fingerprint/checksum del respaldo sin registrar claves.
 Probar la restauración junto a una copia aislada de la base, no contra Neon.
 
-## Rotación en cuatro pasos, pendiente de autorización
+## Rotación en cuatro pasos
 
 1. Inventariar lectores, escritores, formatos y respaldos; ensayar recuperación
    del anillo y de la base. Conservar la clave anterior fuera de línea mientras

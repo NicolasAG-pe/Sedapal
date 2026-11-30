@@ -1,7 +1,7 @@
 'use strict';
 // MS-03: servicio Auth como proceso independiente.
 // Conserva como unidad usuarios, identidad/ubicación de suministro, MFA,
-// recuperación y registro (docs/microservices/01, extracción 2). Reutiliza los
+// recuperación y registro (docs/ARCHITECTURE.md). Reutiliza los
 // módulos de dominio del monolito tal como los compone server.js: NO importa
 // server.js y no expone rutas de Billing/Operations/Notifications/Realtime.
 // La revocación activa sigue siendo fail-closed: cada petición JWT rele usuarios,
@@ -270,7 +270,7 @@ function createService({ pool, env = process.env, hooks = {} }) {
 
     // ================== CONTRATO INTERNO: INTROSPECCIÓN ==================
     // Bearer original -> identidad vigente tras releer PostgreSQL. Fail-closed,
-    // sin caché permisiva y sin clave_hash, OTP ni secretos (docs/microservices/04).
+    // sin caché permisiva y sin clave_hash, OTP ni secretos (docs/ARCHITECTURE.md).
     let stopping = false;
     const nonces = new Map();
     app.post(INTROSPECT.PATH, (req, res) => {

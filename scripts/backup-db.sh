@@ -7,7 +7,7 @@
 #   backups/hidro_mejora_YYYYMMDD_HHMMSS_XXXXXX.dump
 # Usa credenciales del contenedor actual (nunca hardcodeadas).
 # No imprime secretos. Solo informa la ruta generada.
-# Restauración: ver docs/DEPLOY-VPS-HISTORICO.md (pg_restore).
+# Restauración: ver docs/MAINTENANCE.md (pg_restore).
 # ============================================================
 set -euo pipefail
 

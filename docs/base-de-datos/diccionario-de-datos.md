@@ -811,7 +811,7 @@ END; $$;
 
 ## laboratorio-ampliado
 
-27 tablas, 254 columnas, 38 FK y 64 índices (incluidos PK/UNIQUE derivados).
+29 tablas, 275 columnas, 40 FK y 68 índices (incluidos PK/UNIQUE derivados).
 
 ### control_piloto_yape
 
@@ -944,6 +944,7 @@ Desafíos MFA temporales con versión y límite de intentos. Fuente: `Base-de-Da
 | vence_en | TIMESTAMPTZ | sí | — |  | Base-de-Datos/init.sql:332 |
 | intentos | SMALLINT | sí | 0 |  | Base-de-Datos/init.sql:333 |
 | usado_en | TIMESTAMPTZ | no | — |  | Base-de-Datos/init.sql:334 |
+| ambito_admin | BOOLEAN | sí | false |  | Base-de-Datos/migrations/017_acceso_administrativo.sql:11 |
 
 | Restricción / ID documental | Tipo | Expresión SQL | Fuente |
 |---|---|---|---|
@@ -1172,6 +1173,55 @@ Auditoría inmutable de estados de operación. Fuente: `Base-de-Datos/init.sql:3
 | implícita_2 | FOREIGN KEY | REFERENCES public.operaciones_pago(id) | Base-de-Datos/init.sql:398 |
 | implícita_3 | FOREIGN KEY | REFERENCES public.usuarios(id_usuario) | Base-de-Datos/init.sql:400 |
 | operaciones_pago_historial_motivo_check | CHECK | length(motivo) BETWEEN 8 AND 500 | Base-de-Datos/init.sql:401 |
+
+
+### padron_auditoria
+
+Auditoría de altas y cambios administrativos del padrón. Fuente: `Base-de-Datos/migrations/016_padron_titularidad.sql:22`.
+
+| Columna | Tipo PostgreSQL | NOT NULL | Default / generación | Claves | Fuente |
+|---|---|---|---|---|---|
+| id | UUID | sí | gen_random_uuid() | PK | Base-de-Datos/migrations/016_padron_titularidad.sql:23 |
+| numero_suministro | VARCHAR(9) | sí | — | FK | Base-de-Datos/migrations/016_padron_titularidad.sql:24 |
+| actor_id | BIGINT | no | — | FK | Base-de-Datos/migrations/016_padron_titularidad.sql:25 |
+| accion | TEXT | sí | — |  | Base-de-Datos/migrations/016_padron_titularidad.sql:26 |
+| cambios | TEXT | sí | '{}' |  | Base-de-Datos/migrations/016_padron_titularidad.sql:27 |
+| fecha | TIMESTAMPTZ | sí | clock_timestamp() |  | Base-de-Datos/migrations/016_padron_titularidad.sql:28 |
+
+| Restricción / ID documental | Tipo | Expresión SQL | Fuente |
+|---|---|---|---|
+| implícita_1 | PRIMARY KEY | id | Base-de-Datos/migrations/016_padron_titularidad.sql:23 |
+| implícita_2 | FOREIGN KEY | REFERENCES public.padron_suministros(numero_suministro) | Base-de-Datos/migrations/016_padron_titularidad.sql:24 |
+| implícita_3 | FOREIGN KEY | REFERENCES public.usuarios(id_usuario) | Base-de-Datos/migrations/016_padron_titularidad.sql:25 |
+| padron_auditoria_accion_check | CHECK | accion IN ('alta','edicion','vinculacion','carga_demo') | Base-de-Datos/migrations/016_padron_titularidad.sql:26 |
+
+
+### padron_suministros
+
+Padrón de titularidad: suministro, huella HMAC del DNI, contacto autorizado y política de correo autogestionado. Fuente: `Base-de-Datos/migrations/016_padron_titularidad.sql:8`.
+
+| Columna | Tipo PostgreSQL | NOT NULL | Default / generación | Claves | Fuente |
+|---|---|---|---|---|---|
+| numero_suministro | VARCHAR(9) | sí | — | PK | Base-de-Datos/migrations/016_padron_titularidad.sql:9 |
+| dni_hmac | BYTEA | sí | — |  | Base-de-Datos/migrations/016_padron_titularidad.sql:10 |
+| titular | VARCHAR(150) | sí | — |  | Base-de-Datos/migrations/016_padron_titularidad.sql:11 |
+| distrito | VARCHAR(100) | sí | — |  | Base-de-Datos/migrations/016_padron_titularidad.sql:12 |
+| zona | VARCHAR(150) | sí | — |  | Base-de-Datos/migrations/016_padron_titularidad.sql:13 |
+| contacto_autorizado | VARCHAR(120) | no | — |  | Base-de-Datos/migrations/016_padron_titularidad.sql:14 |
+| habilitado | BOOLEAN | sí | true |  | Base-de-Datos/migrations/016_padron_titularidad.sql:15 |
+| sintetico | BOOLEAN | sí | false |  | Base-de-Datos/migrations/016_padron_titularidad.sql:16 |
+| revision | UUID | sí | gen_random_uuid() |  | Base-de-Datos/migrations/016_padron_titularidad.sql:17 |
+| consumo_referencial_m3 | NUMERIC(10,2) | no | — |  | Base-de-Datos/migrations/016_padron_titularidad.sql:18 |
+| facturacion_referencial | NUMERIC(10,2) | no | — |  | Base-de-Datos/migrations/016_padron_titularidad.sql:19 |
+| correo_autogestionado | BOOLEAN | sí | false |  | Base-de-Datos/migrations/018_correo_autogestionado.sql:4 |
+
+| Restricción / ID documental | Tipo | Expresión SQL | Fuente |
+|---|---|---|---|
+| implícita_1 | PRIMARY KEY | numero_suministro | Base-de-Datos/migrations/016_padron_titularidad.sql:9 |
+| padron_suministros_numero_suministro_check | CHECK | numero_suministro ~ '^[0-9]{9}$' | Base-de-Datos/migrations/016_padron_titularidad.sql:9 |
+| padron_suministros_dni_hmac_check | CHECK | octet_length(dni_hmac)=32 | Base-de-Datos/migrations/016_padron_titularidad.sql:10 |
+| padron_suministros_consumo_referencial_m3_check | CHECK | consumo_referencial_m3 >= 0 | Base-de-Datos/migrations/016_padron_titularidad.sql:18 |
+| padron_suministros_facturacion_referencial_check | CHECK | facturacion_referencial >= 0 | Base-de-Datos/migrations/016_padron_titularidad.sql:19 |
 
 
 ### pagos
@@ -1404,6 +1454,7 @@ Solicitudes de registro con verificación pendiente y caducidad. Fuente: `Base-d
 | vence_en | TIMESTAMPTZ | sí | (CURRENT_TIMESTAMP + INTERVAL '1 hour') |  | Base-de-Datos/init.sql:53 |
 | consumido_en | TIMESTAMPTZ | no | — |  | Base-de-Datos/init.sql:54 |
 | invalidado | BOOLEAN | sí | FALSE |  | Base-de-Datos/init.sql:55 |
+| padron_revision | UUID | no | — |  | Base-de-Datos/migrations/016_padron_titularidad.sql:6 |
 
 | Restricción / ID documental | Tipo | Expresión SQL | Fuente |
 |---|---|---|---|
@@ -1515,12 +1566,14 @@ Cuentas, rol y habilitación; clave_hash contiene un derivado, nunca una contras
 | fecha_registro | TIMESTAMP | no | CURRENT_TIMESTAMP |  | Base-de-Datos/init.sql:15 |
 | activo | BOOLEAN | sí | TRUE |  | Base-de-Datos/init.sql:16 |
 | correo_verificado_en | TIMESTAMPTZ | no | — |  | Base-de-Datos/init.sql:17 |
+| codigo_admin_hash | BYTEA | no | — |  | Base-de-Datos/migrations/017_acceso_administrativo.sql:4 |
 
 | Restricción / ID documental | Tipo | Expresión SQL | Fuente |
 |---|---|---|---|
 | implícita_1 | PRIMARY KEY | id_usuario | Base-de-Datos/init.sql:11 |
 | implícita_2 | UNIQUE | correo | Base-de-Datos/init.sql:12 |
 | chk_rol_usuario | CHECK | rol IN ('usuario', 'admin') | Base-de-Datos/init.sql:19 |
+| usuarios_codigo_admin_hash_check | CHECK | codigo_admin_hash IS NULL OR (rol = 'admin' AND octet_length(codigo_admin_hash) = 32) | Base-de-Datos/migrations/017_acceso_administrativo.sql:4 |
 
 
 ### Relaciones y cardinalidades
@@ -1565,6 +1618,8 @@ Cuentas, rol y habilitación; clave_hash contiene un derivado, nunca una contras
 | push_dispositivos.id_suministro | suministros.id_suministro | 0..1 | 0..N | NO ACTION / NO ACTION |
 | push_entregas.id_dispositivo | push_dispositivos.id | 0..1 | 0..N | NO ACTION / NO ACTION |
 | push_entregas.id_notificacion | notificaciones.id_notificacion | 0..1 | 0..N | NO ACTION / NO ACTION |
+| padron_auditoria.numero_suministro | padron_suministros.numero_suministro | 1 | 0..N | NO ACTION / NO ACTION |
+| padron_auditoria.actor_id | usuarios.id_usuario | 0..1 | 0..N | NO ACTION / NO ACTION |
 
 
 ### Índices
@@ -1596,6 +1651,8 @@ Cuentas, rol y habilitación; clave_hash contiene un derivado, nunca una contras
 | uq_notificacion_push_evento | notificaciones | True | CREATE UNIQUE INDEX IF NOT EXISTS uq_notificacion_push_evento ON public.notificaciones(push_evento) | CREATE INDEX | Base-de-Datos/migrations/012_notificaciones_push.sql:24 |
 | uq_notificacion_push_clave | notificaciones | True | CREATE UNIQUE INDEX IF NOT EXISTS uq_notificacion_push_clave ON public.notificaciones(push_clave) WHERE push_clave IS NOT NULL | CREATE INDEX | Base-de-Datos/migrations/012_notificaciones_push.sql:25 |
 | idx_push_entregas_pendientes | push_entregas | False | CREATE INDEX IF NOT EXISTS idx_push_entregas_pendientes ON public.push_entregas(disponible_en) WHERE estado IN('pendiente','reintento','procesando') | CREATE INDEX | Base-de-Datos/migrations/012_notificaciones_push.sql:38 |
+| padron_auditoria_fecha | padron_auditoria | False | CREATE INDEX IF NOT EXISTS padron_auditoria_fecha ON public.padron_auditoria(numero_suministro, fecha DESC) | CREATE INDEX | Base-de-Datos/migrations/016_padron_titularidad.sql:30 |
+| usuarios_codigo_admin_unico | usuarios | True | CREATE UNIQUE INDEX IF NOT EXISTS usuarios_codigo_admin_unico ON public.usuarios(codigo_admin_hash) WHERE codigo_admin_hash IS NOT NULL | CREATE INDEX | Base-de-Datos/migrations/017_acceso_administrativo.sql:8 |
 | usuarios_pkey | usuarios | True | UNIQUE btree (id_usuario) | derivado PRIMARY KEY (nombre esperado, no pg_catalog) | Base-de-Datos/init.sql:11 |
 | usuarios_correo_key | usuarios | True | UNIQUE btree (correo) | derivado UNIQUE (nombre esperado, no pg_catalog) | Base-de-Datos/init.sql:12 |
 | suministros_pkey | suministros | True | UNIQUE btree (id_suministro) | derivado PRIMARY KEY (nombre esperado, no pg_catalog) | Base-de-Datos/init.sql:27 |
@@ -1635,6 +1692,8 @@ Cuentas, rol y habilitación; clave_hash contiene un derivado, nunca una contras
 | push_dispositivos_token_hash_key | push_dispositivos | True | UNIQUE btree (token_hash) | derivado UNIQUE (nombre esperado, no pg_catalog) | Base-de-Datos/migrations/012_notificaciones_push.sql:13 |
 | push_entregas_pkey | push_entregas | True | UNIQUE btree (id) | derivado PRIMARY KEY (nombre esperado, no pg_catalog) | Base-de-Datos/migrations/012_notificaciones_push.sql:27 |
 | push_entregas_id_dispositivo_id_notificacion_key | push_entregas | True | UNIQUE btree (id_dispositivo, id_notificacion) | derivado UNIQUE (nombre esperado, no pg_catalog) | Base-de-Datos/migrations/012_notificaciones_push.sql:36 |
+| padron_suministros_pkey | padron_suministros | True | UNIQUE btree (numero_suministro) | derivado PRIMARY KEY (nombre esperado, no pg_catalog) | Base-de-Datos/migrations/016_padron_titularidad.sql:9 |
+| padron_auditoria_pkey | padron_auditoria | True | UNIQUE btree (id) | derivado PRIMARY KEY (nombre esperado, no pg_catalog) | Base-de-Datos/migrations/016_padron_titularidad.sql:23 |
 
 
 ### Secuencias (nombres y parámetros derivados)
@@ -2538,7 +2597,7 @@ BEGIN RAISE EXCEPTION 'Auditoría de pagos inmutable'; END $$;
 
 ## produccion-extendida
 
-26 tablas, 243 columnas, 34 FK y 62 índices (incluidos PK/UNIQUE derivados).
+28 tablas, 264 columnas, 36 FK y 66 índices (incluidos PK/UNIQUE derivados).
 
 ### correo_outbox
 
@@ -2638,6 +2697,7 @@ Desafíos MFA temporales con versión y límite de intentos. Fuente: `Base-de-Da
 | vence_en | TIMESTAMPTZ | sí | — |  | Base-de-Datos/migrations/007_usuario_2fa.sql:30 |
 | intentos | SMALLINT | sí | 0 |  | Base-de-Datos/migrations/007_usuario_2fa.sql:31 |
 | usado_en | TIMESTAMPTZ | no | — |  | Base-de-Datos/migrations/007_usuario_2fa.sql:32 |
+| ambito_admin | BOOLEAN | sí | false |  | Base-de-Datos/migrations/017_acceso_administrativo.sql:11 |
 
 | Restricción / ID documental | Tipo | Expresión SQL | Fuente |
 |---|---|---|---|
@@ -2865,6 +2925,55 @@ Auditoría inmutable de estados de operación. Fuente: `Base-de-Datos/migrations
 | implícita_2 | FOREIGN KEY | REFERENCES public.operaciones_pago(id) | Base-de-Datos/migrations/008_operaciones_pago.sql:44 |
 | implícita_3 | FOREIGN KEY | REFERENCES public.usuarios(id_usuario) | Base-de-Datos/migrations/008_operaciones_pago.sql:46 |
 | operaciones_pago_historial_motivo_check | CHECK | length(motivo) BETWEEN 8 AND 500 | Base-de-Datos/migrations/008_operaciones_pago.sql:47 |
+
+
+### padron_auditoria
+
+Auditoría de altas y cambios administrativos del padrón. Fuente: `Base-de-Datos/migrations/016_padron_titularidad.sql:22`.
+
+| Columna | Tipo PostgreSQL | NOT NULL | Default / generación | Claves | Fuente |
+|---|---|---|---|---|---|
+| id | UUID | sí | gen_random_uuid() | PK | Base-de-Datos/migrations/016_padron_titularidad.sql:23 |
+| numero_suministro | VARCHAR(9) | sí | — | FK | Base-de-Datos/migrations/016_padron_titularidad.sql:24 |
+| actor_id | BIGINT | no | — | FK | Base-de-Datos/migrations/016_padron_titularidad.sql:25 |
+| accion | TEXT | sí | — |  | Base-de-Datos/migrations/016_padron_titularidad.sql:26 |
+| cambios | TEXT | sí | '{}' |  | Base-de-Datos/migrations/016_padron_titularidad.sql:27 |
+| fecha | TIMESTAMPTZ | sí | clock_timestamp() |  | Base-de-Datos/migrations/016_padron_titularidad.sql:28 |
+
+| Restricción / ID documental | Tipo | Expresión SQL | Fuente |
+|---|---|---|---|
+| implícita_1 | PRIMARY KEY | id | Base-de-Datos/migrations/016_padron_titularidad.sql:23 |
+| implícita_2 | FOREIGN KEY | REFERENCES public.padron_suministros(numero_suministro) | Base-de-Datos/migrations/016_padron_titularidad.sql:24 |
+| implícita_3 | FOREIGN KEY | REFERENCES public.usuarios(id_usuario) | Base-de-Datos/migrations/016_padron_titularidad.sql:25 |
+| padron_auditoria_accion_check | CHECK | accion IN ('alta','edicion','vinculacion','carga_demo') | Base-de-Datos/migrations/016_padron_titularidad.sql:26 |
+
+
+### padron_suministros
+
+Padrón de titularidad: suministro, huella HMAC del DNI, contacto autorizado y política de correo autogestionado. Fuente: `Base-de-Datos/migrations/016_padron_titularidad.sql:8`.
+
+| Columna | Tipo PostgreSQL | NOT NULL | Default / generación | Claves | Fuente |
+|---|---|---|---|---|---|
+| numero_suministro | VARCHAR(9) | sí | — | PK | Base-de-Datos/migrations/016_padron_titularidad.sql:9 |
+| dni_hmac | BYTEA | sí | — |  | Base-de-Datos/migrations/016_padron_titularidad.sql:10 |
+| titular | VARCHAR(150) | sí | — |  | Base-de-Datos/migrations/016_padron_titularidad.sql:11 |
+| distrito | VARCHAR(100) | sí | — |  | Base-de-Datos/migrations/016_padron_titularidad.sql:12 |
+| zona | VARCHAR(150) | sí | — |  | Base-de-Datos/migrations/016_padron_titularidad.sql:13 |
+| contacto_autorizado | VARCHAR(120) | no | — |  | Base-de-Datos/migrations/016_padron_titularidad.sql:14 |
+| habilitado | BOOLEAN | sí | true |  | Base-de-Datos/migrations/016_padron_titularidad.sql:15 |
+| sintetico | BOOLEAN | sí | false |  | Base-de-Datos/migrations/016_padron_titularidad.sql:16 |
+| revision | UUID | sí | gen_random_uuid() |  | Base-de-Datos/migrations/016_padron_titularidad.sql:17 |
+| consumo_referencial_m3 | NUMERIC(10,2) | no | — |  | Base-de-Datos/migrations/016_padron_titularidad.sql:18 |
+| facturacion_referencial | NUMERIC(10,2) | no | — |  | Base-de-Datos/migrations/016_padron_titularidad.sql:19 |
+| correo_autogestionado | BOOLEAN | sí | false |  | Base-de-Datos/migrations/018_correo_autogestionado.sql:4 |
+
+| Restricción / ID documental | Tipo | Expresión SQL | Fuente |
+|---|---|---|---|
+| implícita_1 | PRIMARY KEY | numero_suministro | Base-de-Datos/migrations/016_padron_titularidad.sql:9 |
+| padron_suministros_numero_suministro_check | CHECK | numero_suministro ~ '^[0-9]{9}$' | Base-de-Datos/migrations/016_padron_titularidad.sql:9 |
+| padron_suministros_dni_hmac_check | CHECK | octet_length(dni_hmac)=32 | Base-de-Datos/migrations/016_padron_titularidad.sql:10 |
+| padron_suministros_consumo_referencial_m3_check | CHECK | consumo_referencial_m3 >= 0 | Base-de-Datos/migrations/016_padron_titularidad.sql:18 |
+| padron_suministros_facturacion_referencial_check | CHECK | facturacion_referencial >= 0 | Base-de-Datos/migrations/016_padron_titularidad.sql:19 |
 
 
 ### pagos
@@ -3097,6 +3206,7 @@ Solicitudes de registro con verificación pendiente y caducidad. Fuente: `Base-d
 | vence_en | TIMESTAMPTZ | sí | (CURRENT_TIMESTAMP + INTERVAL '1 hour') |  | Base-de-Datos/init.sql:53 |
 | consumido_en | TIMESTAMPTZ | no | — |  | Base-de-Datos/init.sql:54 |
 | invalidado | BOOLEAN | sí | FALSE |  | Base-de-Datos/init.sql:55 |
+| padron_revision | UUID | no | — |  | Base-de-Datos/migrations/016_padron_titularidad.sql:6 |
 
 | Restricción / ID documental | Tipo | Expresión SQL | Fuente |
 |---|---|---|---|
@@ -3208,12 +3318,14 @@ Cuentas, rol y habilitación; clave_hash contiene un derivado, nunca una contras
 | fecha_registro | TIMESTAMP | no | CURRENT_TIMESTAMP |  | Base-de-Datos/init.sql:15 |
 | activo | BOOLEAN | sí | TRUE |  | Base-de-Datos/init.sql:16 |
 | correo_verificado_en | TIMESTAMPTZ | no | — |  | Base-de-Datos/init.sql:17 |
+| codigo_admin_hash | BYTEA | no | — |  | Base-de-Datos/migrations/017_acceso_administrativo.sql:4 |
 
 | Restricción / ID documental | Tipo | Expresión SQL | Fuente |
 |---|---|---|---|
 | implícita_1 | PRIMARY KEY | id_usuario | Base-de-Datos/init.sql:11 |
 | implícita_2 | UNIQUE | correo | Base-de-Datos/init.sql:12 |
 | chk_rol_usuario | CHECK | rol IN ('usuario', 'admin') | Base-de-Datos/init.sql:19 |
+| usuarios_codigo_admin_hash_check | CHECK | codigo_admin_hash IS NULL OR (rol = 'admin' AND octet_length(codigo_admin_hash) = 32) | Base-de-Datos/migrations/017_acceso_administrativo.sql:4 |
 
 
 ### Relaciones y cardinalidades
@@ -3254,6 +3366,8 @@ Cuentas, rol y habilitación; clave_hash contiene un derivado, nunca una contras
 | incidencia_eventos.id_administrador | usuarios.id_usuario | 0..1 | 0..N | NO ACTION / NO ACTION |
 | incidencia_cambios.id_incidencia | incidencias.id_incidencia | 1 | 0..N | NO ACTION / NO ACTION |
 | incidencia_cambios.id_administrador | usuarios.id_usuario | 1 | 0..N | NO ACTION / NO ACTION |
+| padron_auditoria.numero_suministro | padron_suministros.numero_suministro | 1 | 0..N | NO ACTION / NO ACTION |
+| padron_auditoria.actor_id | usuarios.id_usuario | 0..1 | 0..N | NO ACTION / NO ACTION |
 
 
 ### Índices
@@ -3285,6 +3399,8 @@ Cuentas, rol y habilitación; clave_hash contiene un derivado, nunca una contras
 | idx_push_entregas_pendientes | push_entregas | False | CREATE INDEX IF NOT EXISTS idx_push_entregas_pendientes ON public.push_entregas(disponible_en) WHERE estado IN('pendiente','reintento','procesando') | CREATE INDEX | Base-de-Datos/migrations/012_notificaciones_push.sql:38 |
 | idx_incidencia_eventos_orden | incidencia_eventos | False | CREATE INDEX IF NOT EXISTS idx_incidencia_eventos_orden ON public.incidencia_eventos(id_incidencia,orden) | CREATE INDEX | Base-de-Datos/migrations/013_seguimiento_incidencias.sql:20 |
 | uq_incidencia_evento_inicial | incidencia_eventos | True | CREATE UNIQUE INDEX IF NOT EXISTS uq_incidencia_evento_inicial ON public.incidencia_eventos(id_incidencia) WHERE tipo='registro' | CREATE INDEX | Base-de-Datos/migrations/013_seguimiento_incidencias.sql:21 |
+| padron_auditoria_fecha | padron_auditoria | False | CREATE INDEX IF NOT EXISTS padron_auditoria_fecha ON public.padron_auditoria(numero_suministro, fecha DESC) | CREATE INDEX | Base-de-Datos/migrations/016_padron_titularidad.sql:30 |
+| usuarios_codigo_admin_unico | usuarios | True | CREATE UNIQUE INDEX IF NOT EXISTS usuarios_codigo_admin_unico ON public.usuarios(codigo_admin_hash) WHERE codigo_admin_hash IS NOT NULL | CREATE INDEX | Base-de-Datos/migrations/017_acceso_administrativo.sql:8 |
 | usuarios_pkey | usuarios | True | UNIQUE btree (id_usuario) | derivado PRIMARY KEY (nombre esperado, no pg_catalog) | Base-de-Datos/init.sql:11 |
 | usuarios_correo_key | usuarios | True | UNIQUE btree (correo) | derivado UNIQUE (nombre esperado, no pg_catalog) | Base-de-Datos/init.sql:12 |
 | suministros_pkey | suministros | True | UNIQUE btree (id_suministro) | derivado PRIMARY KEY (nombre esperado, no pg_catalog) | Base-de-Datos/init.sql:27 |
@@ -3322,6 +3438,8 @@ Cuentas, rol y habilitación; clave_hash contiene un derivado, nunca una contras
 | incidencia_eventos_orden_key | incidencia_eventos | True | UNIQUE btree (orden) | derivado UNIQUE (nombre esperado, no pg_catalog) | Base-de-Datos/migrations/013_seguimiento_incidencias.sql:7 |
 | incidencia_eventos_solicitud_id_key | incidencia_eventos | True | UNIQUE btree (solicitud_id) | derivado UNIQUE (nombre esperado, no pg_catalog) | Base-de-Datos/migrations/013_seguimiento_incidencias.sql:15 |
 | incidencia_cambios_pkey | incidencia_cambios | True | UNIQUE btree (solicitud_id) | derivado PRIMARY KEY (nombre esperado, no pg_catalog) | Base-de-Datos/migrations/013_seguimiento_incidencias.sql:23 |
+| padron_suministros_pkey | padron_suministros | True | UNIQUE btree (numero_suministro) | derivado PRIMARY KEY (nombre esperado, no pg_catalog) | Base-de-Datos/migrations/016_padron_titularidad.sql:9 |
+| padron_auditoria_pkey | padron_auditoria | True | UNIQUE btree (id) | derivado PRIMARY KEY (nombre esperado, no pg_catalog) | Base-de-Datos/migrations/016_padron_titularidad.sql:23 |
 
 
 ### Secuencias (nombres y parámetros derivados)

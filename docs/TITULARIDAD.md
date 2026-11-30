@@ -1,4 +1,4 @@
-# Titularidad y entorno de demostración
+# Titularidad de suministros
 
 La migración `016_padron_titularidad.sql` incorpora el padrón independiente. La migración `018_correo_autogestionado.sql` añade una política por suministro. Las altas nuevas sin contacto autorizado permiten elegir correo, salvo que el administrador desmarque esa opción. Si existe un contacto autorizado, en producción prevalece y el OTP solo se envía a ese contacto. Los titulares previamente cargados conservan su política. El administrador puede habilitar la elección de correo en filas disponibles usando el panel. El modo de demostración sigue limitado a filas sintéticas y entornos distintos de producción.
 
@@ -19,28 +19,13 @@ Si otra persona conoce el suministro y DNI de un titular habilitado para elegir 
 
 `PATCH /api/admin/usuarios/:id/estado` suspende o reactiva cuentas cliente. La suspensión conserva el suministro, los pagos y las incidencias e invalida las sesiones previas. La reactivación exige iniciar sesión nuevamente.
 
-## Datos de la exposición
+## Datos de demostración
 
-El padrón preparado para Software I conserva los diez pares del respaldo verificado. La estabilización actualizó solo los nombres ficticios. La auditoría registra la edición de cada titular. El respaldo, la tabla de pares y el acceso administrativo siguen en su carpeta privada. Los identificadores técnicos del Compose anterior se conservan para que ese entorno siga apuntando a la misma base y al mismo volumen.
+Los laboratorios usan titulares ficticios. `scripts/semilla.py` genera pares de suministro y DNI nuevos, o reutiliza una tabla privada con `--pares`. La carga solo se acepta sobre una base vacía y no se ejecuta en producción. Ver [UBUNTU](UBUNTU.md#3-construir-y-levantar-compose-con-postgresql).
 
-La guía de [Ubuntu Server limpio](UBUNTU.md) explica cómo generar la configuración del servidor, construir las imágenes y crear una **base nueva de demostración**. La semilla funciona con pares nuevos o con la tabla privada transferida. El procedimiento de exposición utiliza correo y push simulados. La instalación real mantiene el proveedor de correo ya configurado.
+## Producción
 
-### Arrancar la base de demo existente
-
-Este perfil conserva la identidad del contenedor y del volumen. Desde la raíz del repositorio y con Node.js 22, indica el directorio que contiene los archivos privados entregados. `.env.feria` configura PostgreSQL y `.env.runtime` apunta a la base de demo en `127.0.0.1:55483`. Mantén ambos con permisos `0600`.
-
-```bash
-DEMO_PRIVADO=/ruta/privada/de/demo
-docker compose --env-file "$DEMO_PRIVADO/.env.feria" -f compose.demo.yaml config --quiet
-docker compose --env-file "$DEMO_PRIVADO/.env.feria" -f compose.demo.yaml up -d --no-recreate --wait db
-env -i PATH="$PATH" PORT=8893 HIDRO_API_BIND_HOST=127.0.0.1 \
-  PGOPTIONS=-cdefault_transaction_read_only=on \
-  EMAIL_WORKER_ENABLED=0 EMAIL_WORKER_SHARED_CONTAINER=0 \
-  PASSWORD_RECOVERY_WORKER_ENABLED=0 PUSH_WORKER_ENABLED=0 \
-  node --env-file="$DEMO_PRIVADO/.env.runtime" Backend/server.js
-```
-
-En otra terminal, comprueba `curl -fsS http://127.0.0.1:8893/api/health` y `curl -fsS http://127.0.0.1:8893/api/auth/capabilities`. El diagnóstico usa solo lectura y deja los workers desactivados. Para una demostración que cree cuentas con correo simulado, sigue la guía [Ubuntu Server](UBUNTU.md) y usa una base nueva de Compose. Si se autoriza el uso efectivo de la base y del correo ya configurado, arranca con `env -i PATH="$PATH" node --env-file="$DEMO_PRIVADO/.env.runtime" Backend/start.cjs` después de verificar los destinos y los puertos del archivo privado.
+Neon tiene aplicadas las migraciones 016, 017 y 018 desde la publicación de R12. El panel permite buscar titulares por suministro, DNI o correo, dar de alta suministros, elegir la política de correo y suspender o reactivar cuentas.
 
 ### Actualizar una instalación existente
 
@@ -51,7 +36,7 @@ psql --dbname=service=hidro_migracion -v ON_ERROR_STOP=1 \
   -f Base-de-Datos/migrations/016_padron_titularidad.sql
 ```
 
-Para un destino que ya ejecuta 017, aplica solo 018 con el rol migrador. Despliega la API antes de distribuir Android 12, que usa la comprobación previa, y antes de publicar los recursos web y del panel.
+Para un destino que ya ejecuta 017, aplica solo 018 con el rol migrador. Despliega la API antes de distribuir la APK con versionCode 12, que usa la comprobación previa, y antes de publicar los recursos web y del panel.
 
 ```bash
 psql --dbname=service=hidro_migracion -v ON_ERROR_STOP=1 \
@@ -74,4 +59,4 @@ npm test
 HIDRO_EMAIL_TEST_DB_PORT=55493 node --test Backend/test/supply-ownership-postgres.cjs
 ```
 
-El puerto `55493` corresponde a un PostgreSQL 18 de pruebas en la interfaz loopback, con base `hm_email_test` y rol `hm_fixture` con permiso de crear bases. Consulta [Pruebas](TESTING.md) para aprovisionar el fixture. El test crea una base nueva por implementación. La prueba de navegador admite `HIDRO_CHROMIUM_EXECUTABLE` para seleccionar un binario local. [Pruebas y requisitos](TESTING.md) · [Resultados de estabilización](ESTABILIZACION.md) · [SDD de titularidad](../specs/009-titularidad-suministros/spec.md).
+El puerto `55493` corresponde a un PostgreSQL 18 de pruebas en la interfaz loopback, con base `hm_email_test` y rol `hm_fixture` con permiso de crear bases. Consulta [Pruebas](TESTING.md) para aprovisionar el fixture. El test crea una base nueva por implementación. La prueba de navegador admite `HIDRO_CHROMIUM_EXECUTABLE` para seleccionar un binario local. [Pruebas y requisitos](TESTING.md).
