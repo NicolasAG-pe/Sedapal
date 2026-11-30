@@ -1,4 +1,6 @@
-# Auth: proceso independiente (MS-03)
+# Servicio Auth
+
+En el laboratorio se ejecuta desde la imagen común `hidromejora/api` de [compose.services.yaml](../../../compose.services.yaml). Esta guía describe su imagen independiente.
 
 Proceso Node 22 independiente que conserva como unidad el dominio Auth:
 login/registro de correo, JWT de sesión, OTP, 2FA, recuperación de contraseñas,

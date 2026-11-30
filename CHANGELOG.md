@@ -1,5 +1,16 @@
 # Historial de versiones
 
+## 1.3.0 R12 · Organización del repositorio
+
+Sin cambios funcionales: la APK, versionName 1.3.0, versionCode 12 y los tags se conservan.
+
+- README, arquitectura, API, base de datos, seguridad, despliegue, Android, pruebas y CI reescritos según el código de R12. La API se documenta a partir del registro real de Express (82 rutas) y la arquitectura incluye diagramas Mermaid de producción, laboratorio y flujos.
+- El diccionario de datos y el DER incluyen el padrón y las migraciones 016–018. Se actualizaron sus pruebas.
+- Se retiraron del árbol los informes de avances, las auditorías y planes de 1.0–1.2, las especificaciones SDD (`specs/`, `.specify/`) y los Compose `microservices`, `integration` y `demo`, ya sustituidos por `compose.services.yaml`. Todo sigue disponible en el historial de Git: las rutas `docs/pruebas/…` y `specs/…` citadas en las entradas siguientes se consultan en el tag `v1.3.0-r12`.
+- El inventario de pruebas pasa a `docs/test-inventory.{json,md}`.
+- `yaml` se declara como dependencia de desarrollo (lo usan `check-ci.cjs` y `test:k8s`) y `check-ci --self-test` espera el tmpfs de 2048m que define el workflow.
+- `main` queda como única rama remota. Las ramas anteriores están respaldadas en un bundle de Git verificado y sus PR se conservan en GitHub.
+
 ## 1.3.0 · Revisión Android 12
 
 - La barra inferior del cliente muestra «Incidencias».
@@ -638,7 +649,7 @@ Este archivo registra cambios publicados y comprobados. Para futuras versiones, 
   de recuperación sigue permitiendo desactivar de forma segura si se perdió.
 - Pruebas focalizadas: 27 backend Node 22 y 18 Chromium aprobadas. Se conserva
   OTP/sesión automática y las APK existentes. Sin producción ni publicación.
-- [Auditoría y trabajo pendiente](docs/pruebas/auditoria-2fa-seguridad.md).
+- [Auditoría y trabajo pendiente](https://github.com/NicolasAG-pe/Sedapal/blob/v1.3.0-r12/docs/pruebas/auditoria-2fa-seguridad.md).
 
 ## En preparación — 2FA opcional (propuesta 1.2.0 / código 6)
 
@@ -652,7 +663,7 @@ Este archivo registra cambios publicados y comprobados. Para futuras versiones, 
   aislado. Nuevas activaciones cerradas por defecto; ningún cambio en Neon/Render.
 - Se conserva la sesión automática tras OTP de 1.1.2 y su APK firmada intacta.
   Actualización compatible de `body-parser` 2.3.0 → 2.4.0; audit sin vulnerabilidades.
-- [Informe, pruebas nativas y límites para publicar](docs/pruebas/seguridad-totp.md).
+- [Informe, pruebas nativas y límites para publicar](https://github.com/NicolasAG-pe/Sedapal/blob/v1.3.0-r12/docs/pruebas/seguridad-totp.md).
 
 ## 1.1.2 — candidata local, 24 de octubre de 2026
 
@@ -666,7 +677,7 @@ Este archivo registra cambios publicados y comprobados. Para futuras versiones, 
   no sustituye la APK 1.1.1. Pruebas de API/SQL aislado, Chromium, WebView Android,
   Keystore, reinicio/logout, Gradle y lint verificadas. Sin cambios en producción,
   esquema PostgreSQL, correo, outbox ni flags de registro.
-- [Resultados y límites de la validación](docs/pruebas/android-otp-sesion-automatica.md).
+- [Resultados y límites de la validación](https://github.com/NicolasAG-pe/Sedapal/blob/v1.3.0-r12/docs/pruebas/android-otp-sesion-automatica.md).
 
 ## En desarrollo — mejoras de interfaz
 

@@ -1,68 +1,143 @@
-# Hidro-Mejora 1.3.0
+# Hidro-Mejora
 
-Hidro-Mejora es un proyecto académico independiente de la Universidad Norbert Wiener orientado a la gestión de servicios de agua. Busca facilitar la consulta de información y la atención de operaciones e incidencias mediante una aplicación para usuarios y un panel administrativo. No tiene vínculo oficial con SEDAPAL ni es una pasarela bancaria.
+[![Release](https://img.shields.io/github/v/release/NicolasAG-pe/Sedapal?label=release)](https://github.com/NicolasAG-pe/Sedapal/releases/tag/v1.3.0-r12)
+[![CI](https://github.com/NicolasAG-pe/Sedapal/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/NicolasAG-pe/Sedapal/actions/workflows/ci.yml)
+![Android](https://img.shields.io/badge/Android-6.0%2B-3DDC84?logo=android&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-22-339933?logo=nodedotjs&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-18-4169E1?logo=postgresql&logoColor=white)
 
-## Funcionalidades principales
+Aplicación móvil y panel web para gestionar el servicio de agua potable: recibos, pagos, incidencias, cortes y atención al cliente, con la titularidad de cada suministro verificada.
 
-- Usuarios: cuenta y perfil, recibos y consumo, documentos referenciales, operaciones de pago, incidencias con seguimiento, cortes, atención e HidroBot local.
-- Administración: gestión de usuarios y suministros, recibos, pagos, incidencias, cortes y atención, con permisos administrativos.
+> **Proyecto académico independiente** de la Universidad Norbert Wiener (curso Software I). No tiene vínculo oficial con SEDAPAL ni con ninguna empresa de agua. Los **pagos son simulados**: no se procesan cobros reales.
 
-La disponibilidad y las pruebas de cada capacidad dependen del entorno y la configuración. Consulta [pruebas](docs/TESTING.md) y las [evidencias históricas](docs/README.md#referencias-especializadas-e-históricas).
+## Problema que resuelve
 
-## Componentes
+Para consultar un recibo, reportar una fuga o saber si habrá un corte, el usuario suele tener que llamar o acudir a una oficina. Hidro-Mejora reúne estas gestiones en una aplicación Android. Cada cuenta se vincula al suministro de su titular mediante el DNI y un código enviado por correo. Un panel administrativo con doble factor permite atender las solicitudes y gestionar el padrón.
 
-- **Aplicación Android para usuarios:** empaqueta el cliente y permite acceder a las funciones de usuario.
-- **Panel administrativo web:** interfaz independiente para la gestión administrativa.
-- **Backend/API y PostgreSQL:** API compartida, servicios de dominio y almacenamiento de datos.
+## Descargas · versión 1.3.0 R12
 
-La presentación de demostración se centra en Android y el panel administrativo web. El cliente web del repositorio se utiliza para desarrollo y pruebas.
+| | |
+|---|---|
+| **APK oficial** (Android 6.0 o posterior, versionCode 12) | [Hidro-Mejora-1.3.0-r12-oficial.apk](https://github.com/NicolasAG-pe/Sedapal/releases/download/v1.3.0-r12/Hidro-Mejora-1.3.0-r12-oficial.apk) |
+| **Código fuente** | [Hidro-Mejora-1.3.0-r12-fuente.zip](https://github.com/NicolasAG-pe/Sedapal/releases/download/v1.3.0-r12/Hidro-Mejora-1.3.0-r12-fuente.zip) |
+| **Panel administrativo** | [hidro-mehora-admin.vercel.app](https://hidro-mehora-admin.vercel.app/) |
+| **API** | [hidro-mejora-api.onrender.com](https://hidro-mejora-api.onrender.com/api/health) |
+| **Release y checksums** | [v1.3.0-r12](https://github.com/NicolasAG-pe/Sedapal/releases/tag/v1.3.0-r12) |
 
-## Arquitectura y tecnologías
+Verifica la descarga con el archivo `.sha256` publicado junto a cada artefacto (`sha256sum -c`). La API usa el plan gratuito de Render, así que la primera petición tras un periodo de inactividad puede tardar unos segundos.
 
-Android utiliza Capacitor 7 y Java 21; las interfaces usan HTML, CSS y JavaScript. El backend utiliza Node.js 22, Express 5 y Socket.IO, con PostgreSQL 18. Docker Compose proporciona un entorno local con cliente web, Admin, API y base de datos en redes separadas.
+## Funcionalidades
 
-Consulta [arquitectura](docs/ARCHITECTURE.md), [versiones de herramientas](docs/VERSIONES.md) y [seguridad](docs/SECURITY.md).
+**Aplicación de usuario (Android)**
+- Registro en dos pasos: suministro y DNI contra el padrón, después correo y contraseña confirmados con un OTP enviado por Gmail.
+- Recibos con estado calculado (pendiente, vencido o pagado), consumo, PDF descargable y pago simulado con constancia.
+- Incidencias con fotografía desde la cámara o la galería, ubicación y seguimiento cronológico.
+- Cortes programados, solicitudes de atención y centro de notificaciones.
+- Notificaciones push (Firebase) y actualización en tiempo real (Socket.IO).
+- HidroBot, asistente que responde con los datos de la cuenta y orientación general.
+- Sesión cifrada con Android Keystore, recuperación de contraseña y 2FA opcional.
+
+**Panel administrativo (web)**
+- Acceso con código administrativo, contraseña y 2FA obligatorio.
+- Padrón de titulares: alta, búsqueda por suministro, DNI o correo, política de correo y auditoría.
+- Gestión de cuentas (suspender y reactivar), recibos, pagos, incidencias, cortes y atención.
+
+## Arquitectura
+
+```mermaid
+flowchart LR
+  APK[APK Android<br/>Capacitor 7] -->|HTTPS + Socket.IO| API
+  ADM[Panel Admin<br/>Vercel] -->|HTTPS + Socket.IO| API
+  API[API Node.js 22<br/>Render] --> DB[(PostgreSQL 18<br/>Neon)]
+  API -->|OTP| GM[Gmail API]
+  API -->|Push| FCM[Firebase]
+```
+
+En producción la API es un monolito con workers de correo, recuperación y push. Para Docker Compose y Kubernetes, el mismo código se ejecuta como seis servicios (Gateway, Auth, Billing, Operations, Notifications y Realtime) y tres workers. Detalle en [ARCHITECTURE](docs/ARCHITECTURE.md).
+
+## Tecnologías
+
+| Capa | Tecnologías |
+|---|---|
+| Android | Capacitor 7, Java 21, Gradle 8.11, Android Keystore, Firebase Cloud Messaging |
+| Clientes | HTML, CSS y JavaScript sin framework, Socket.IO, jsPDF |
+| Backend | Node.js 22, Express 5, Socket.IO 4, `pg`, JWT, `otpauth` (TOTP), Helmet |
+| Datos | PostgreSQL 18 (Neon en producción) |
+| Infraestructura | Render, Vercel, Docker Compose, Kubernetes (kind), Nginx |
+| Calidad | `node:test`, Playwright, GitHub Actions, SonarQube |
 
 ## Estructura del repositorio
 
 | Carpeta | Contenido |
 |---|---|
-| `Frontend/` | Cliente web y recursos de la aplicación de usuario. |
-| `Admin/` | Panel administrativo web. |
-| `Backend/` | API, servicios, workers y pruebas. |
-| `Shared/` | Recursos y módulos compartidos por las interfaces. |
-| `Base-de-Datos/` | Esquema, migraciones y perfiles de datos. |
-| `android/` | Proyecto nativo Android. |
-| `scripts/` | Herramientas de compilación, mantenimiento y pruebas. |
-| `docs/` | Guías técnicas y evidencias. |
-| `specs/` | Especificaciones y trazabilidad SDD. |
+| [`Frontend/`](Frontend/) | Aplicación de usuario, empaquetada en Android |
+| [`Admin/`](Admin/) | Panel administrativo |
+| [`Shared/`](Shared/) | Módulos y estilos comunes a ambos clientes |
+| [`Backend/`](Backend/) | API, servicios del laboratorio, workers y pruebas |
+| [`Base-de-Datos/`](Base-de-Datos/) | Esquema inicial, migraciones 001–018 y roles |
+| [`android/`](android/) | Proyecto nativo Capacitor |
+| [`k8s/`](k8s/) | Generador de manifiestos para kind y perfiles anteriores |
+| [`scripts/`](scripts/) | Compilación, configuración, semilla y pruebas |
+| [`docs/`](docs/) | Documentación técnica |
 
-## Instalación y ejecución
+## Instalación rápida
 
-Para un laboratorio nuevo, consulta primero [desarrollo local](docs/LOCAL-DEVELOPMENT.md): describe requisitos, configuración, puertos y arranque aislado. No reutilices credenciales ni volúmenes de una instalación existente; `init.sql` corresponde a un perfil de laboratorio, no a producción. Para compilar Android, consulta la [guía Android](docs/ANDROID.md).
+Requisitos: Docker con Compose v2 y Python 3. Para las pruebas, Node.js 22.
 
-## Pruebas y documentación técnica
+```bash
+git clone --branch v1.3.0-r12 https://github.com/NicolasAG-pe/Sedapal.git
+cd Sedapal
+umask 077 && bash scripts/configurar.sh .env.services
+docker compose --env-file .env.services -f compose.services.yaml build --pull auth web admin
+docker compose --env-file .env.services -f compose.services.yaml up -d --no-build --wait --wait-timeout 180
+curl -fsS http://127.0.0.1:8280/api/health
+```
 
-Para las suites seguras, con Node 22 y sin cargar variables productivas:
+El cliente queda en `http://127.0.0.1:8280` y el panel en `http://127.0.0.1:8281`, con PostgreSQL local y correo y push simulados. Para cargar titulares ficticios y crear el administrador, sigue [UBUNTU](docs/UBUNTU.md#3-construir-y-levantar-compose-con-postgresql) y [ACCESO-ADMIN](docs/ACCESO-ADMIN.md).
+
+## Despliegue
+
+- **Docker Compose:** perfil de seis servicios (`compose.services.yaml`) o monolito (`compose.yaml`). Ver [DEPLOYMENT](docs/DEPLOYMENT.md).
+- **Kubernetes:** `k8s/servicios/render.py` convierte el perfil de Compose en manifiestos para un clúster kind. Ver [UBUNTU](docs/UBUNTU.md#4-desplegar-los-seis-servicios-en-un-clúster-kind-nuevo).
+- **Producción:** Render (API), Vercel (panel) y Neon (PostgreSQL). Los despliegues son manuales.
+
+## Seguridad y calidad
+
+- Contraseñas con `scrypt`, DNI guardado solo como HMAC, OTP y secretos TOTP cifrados, y sesiones revocables.
+- 2FA obligatorio para administradores. Límites de intentos, CORS restringido y CSP en las respuestas JSON.
+- La APK release solo usa HTTPS y está firmada con un certificado permanente cuyo fingerprint se verifica al compilar.
+- La CI ejecuta las pruebas unitarias, de contrato y de integración con PostgreSQL 18 en cada pull request hacia `main`. La suite segura de R12 tiene 224 pruebas aprobadas.
+
+Más detalle en [SECURITY](docs/SECURITY.md) y [TESTING](docs/TESTING.md).
 
 ```bash
 npm ci --prefix Backend --ignore-scripts --no-audit --no-fund
-npm run test:inventory
 npm test
 ```
 
-La integración PostgreSQL y las pruebas E2E requieren recursos aislados y activación expresa: [comandos y límites](docs/TESTING.md). Los scripts históricos no heredan automáticamente los controles nuevos.
+## Integrantes
 
-[Índice técnico](docs/README.md) · [API](docs/API.md) · [PostgreSQL y diccionario](docs/DATABASE.md) · [CI](docs/CI.md) · [Especificaciones e informes históricos](specs/README.md) · [Reglas de trabajo](AGENTS.md)
+Contribuidores del repositorio en GitHub:
 
-## Estado actual y limitaciones
+| Integrante | Perfil |
+|---|---|
+| Nicolas A. | [@NicolasAG-pe](https://github.com/NicolasAG-pe) |
+| saul123bidfo | [@saul123bidfo](https://github.com/saul123bidfo) |
+| attebloxgameryt-art | [@attebloxgameryt-art](https://github.com/attebloxgameryt-art) |
 
-- La revisión local conserva **1.3.0** en Android, npm y las interfaces. Android usa **versionCode 12**. Consulta el [historial](CHANGELOG.md) y las [reglas de release Android](docs/ANDROID-RELEASE.md).
-- Los pagos son demostrativos y no realizan cargos bancarios.
-- OTP/outbox, 2FA, recuperación de clave y push requieren configuración y habilitación específicas; su presencia en el código no implica que estén activos en Docker o producción.
-- La documentación no certifica una nueva APK publicada ni el estado actual de los despliegues en Render, Vercel o Neon.
-- La [ejecución CI documentada](https://github.com/NicolasAG-pe/Sedapal/actions/runs/43121800154) corresponde al commit integrado indicado en [CI](docs/CI.md); no valida por sí sola producción.
+## Documentación
 
-### Exposición final de Software I
+[Índice](docs/README.md) · [Arquitectura](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Base de datos](docs/DATABASE.md) · [Seguridad](docs/SECURITY.md) · [Titularidad](docs/TITULARIDAD.md) · [Despliegue](docs/DEPLOYMENT.md) · [Ubuntu Server](docs/UBUNTU.md) · [Android](docs/ANDROID.md) · [Releases Android](docs/ANDROID-RELEASE.md) · [Pruebas](docs/TESTING.md) · [CI](docs/CI.md)
 
-[Ubuntu Server limpio, Docker Compose y Kubernetes](docs/UBUNTU.md) · [Contrato de titularidad](docs/TITULARIDAD.md) · [Estabilización y evidencia](docs/ESTABILIZACION.md).
+## Historial de versiones
+
+| Versión | Fecha | Cambios principales |
+|---|---|---|
+| [1.3.0 R12](https://github.com/NicolasAG-pe/Sedapal/releases/tag/v1.3.0-r12) | 30/11/2026 | Push FCM, cámara y galería, registro en dos pasos con correo elegido, gestión de cuentas, cálculo de vencidos |
+| [1.3.0](https://github.com/NicolasAG-pe/Sedapal/releases/tag/v1.3.0) | 30/11/2026 | Titularidad por DNI, acceso administrativo con código, Android endurecido, seis servicios en Compose y Kubernetes |
+| [1.2.4](https://github.com/NicolasAG-pe/Sedapal/releases/tag/v1.2.4) | 20/11/2026 | Diseño Océano Claro, HidroBot con fuentes oficiales y estabilidad de las notificaciones FCM |
+| [1.2.0](https://github.com/NicolasAG-pe/Sedapal/releases/tag/v1.2.0) | 29/10/2026 | Recibos y constancias PDF, operaciones de pago simuladas, seguimiento de incidencias, push FCM y panel renovado |
+| [1.1.1](https://github.com/NicolasAG-pe/Sedapal/releases/tag/v1.1.1) | 23/10/2026 | Candidata por Internet: API HTTPS pública, sesión Android segura y OTP |
+| [1.0.0](https://github.com/NicolasAG-pe/Sedapal/releases/tag/v1.0.0) | 08/10/2026 | Primera APK: recibos, pagos, PDF, incidencias con foto y ubicación, cortes y atención |
+
+Historial completo: [CHANGELOG](CHANGELOG.md).

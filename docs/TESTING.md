@@ -1,37 +1,32 @@
-# Pruebas reproducibles
+# Pruebas
 
-TEST-01 conserva pruebas anteriores y añade selección explícita segura. Referencia de ejecución: [validation.md](../specs/003-pruebas-automatizadas/validation.md); inventario original en `6399d44`. La evidencia remota posterior del commit integrado en `main` se describe en [CI](CI.md), sin atribuirla a la ejecución original.
+Las pruebas usan `node:test` con Node.js 22. El catálogo explícito está en [scripts/test-catalog.cjs](../scripts/test-catalog.cjs) y el inventario generado, con el hash de cada archivo, en [test-inventory.md](test-inventory.md) y [test-inventory.json](test-inventory.json).
 
-## Prerrequisitos y comandos
+## Suites
 
-Node22 y dependencias Backend desde su lock: `npm ci --prefix Backend --ignore-scripts --no-audit --no-fund`. No cargar `.env` productivo, tokens ni credenciales de proveedores. Capacitor/Android SDK no son necesarios para la suite predeterminada.
+| Comando | Alcance | Requisitos |
+|---|---|---|
+| `npm test` | Suite segura: 30 archivos unitarios y 7 de contrato. Sin base de datos ni proveedores reales. | Node 22 y `npm ci --prefix Backend` |
+| `npm run test:unit` / `test:contract` | Subconjuntos de la suite segura | Igual |
+| `npm run test:inventory` | Comprueba que el inventario y los hashes están vigentes | Igual |
+| `npm run test:integration` | 18 archivos sobre PostgreSQL 18 temporal con fixtures sintéticos | `HIDRO_TEST_ISOLATED_DB=1` y `HIDRO_EMAIL_TEST_DB_PORT` |
+| `npm run test:e2e` | Empaquetado del cliente en navegador | `HIDRO_PKG01_STATIC_ORIGIN` y Firefox |
+| `npm run test:coverage` | Suite segura con cobertura V8 | Igual que `npm test` |
+| `node Backend/test/services-smoke.cjs` | Recorrido completo de los seis servicios en Compose o kind | Laboratorio aislado ([UBUNTU](UBUNTU.md#prueba-de-los-seis-servicios)) |
+| `npm run test:k8s` | Render de los overlays de `k8s/`. Las dos pruebas de SQL requieren además PostgreSQL aislado. | `npm ci`, `kubectl` y, para SQL, `HIDRO_EMAIL_TEST_DB_PORT` |
+| `python3 -I scripts/test-data-dictionary.py` | Diccionario de datos y DER | Python 3 |
 
-| Comando | Alcance / requisitos |
-|---|---|
-| npm test | 22 archivos unitarios +3 contratos seleccionados, sin BD/proveedor real |
-| npm run test:unit | Subconjunto unitario seguro |
-| npm run test:contract | Contratos; incluye PKG-01 |
-| npm run test:inventory | Comprueba catálogo y hashes, no ejecuta toda la colección |
-| npm test -- --report | JUnit y metadatos en artifacts/tests/safe-* |
-| npm run test:coverage | Suite segura instrumentada V8; no cobertura global |
-| npm run test:integration -- --report | Cinco archivos, PostgreSQL18 nuevo con fixtures sintéticos; incluye DB-01 |
-| npm run test:e2e | Opt-in navegador PKG-01, Firefox y origen estático Nginx temporal verificado |
+`-- --list` muestra la selección sin ejecutarla y `-- --report` escribe JUnit en `artifacts/tests/`. El runner limpia el entorno y limita las conexiones de Node a loopback. Las pruebas de integración crean bases hijas, por lo que solo deben apuntar a una instancia PostgreSQL desechable, nunca a Compose en uso ni a Neon.
 
-`-- --list` en las suites muestra selección sin ejecutarla. [Quickstart detallado](../specs/003-pruebas-automatizadas/quickstart.md). Para integrar cambios en pruebas, revisar el catálogo y luego regenerar mediante `node scripts/test-catalog.cjs --write`; no actualizar hashes para ocultar una regresión.
+Fuera de las suites quedan las pruebas Android en dispositivo (`scripts/test/android-*-native.cjs`), las E2E de flujos concretos (`npm run test:<flujo>:e2e`), las manuales y una prueba de correo real (`test:email:live`). Cada una documenta sus requisitos en su propio archivo y en el inventario.
 
-Integración exige `HIDRO_TEST_ISOLATED_DB=1` y `HIDRO_EMAIL_TEST_DB_PORT`, padre hm_email_test y rol hm_fixture con credencial sintética del helper. **Antes** del flag, comprobar identidad, ausencia de datos reales, red y almacenamiento temporal de la instancia. No basta un nombre/puerto loopback; no apuntar al Postgres de Compose en uso ni a Neon. Los tests crean bases hijas; son escrituras deliberadas sobre entorno sintético.
+Para añadir una prueba, inclúyela en un grupo de `test-catalog.cjs` o déjala fuera por defecto, y regenera el inventario con `node scripts/test-catalog.cjs --write`.
 
-E2E requiere `HIDRO_PKG01_STATIC_ORIGIN` loopback de un Nginx fixture identificado, Firefox disponible y API interceptada/aislada. No conectar clientes de prueba a producción. No instala navegador ni genera cobertura web con flags V8.
+## Resultados de R12
 
-## Inventario y resultados ya acreditados
-
-[Inventario de101 entradas](../specs/003-pruebas-automatizadas/test-inventory.md):23 unitarias (22 predeterminadas y una suplementaria Poppler),3 contratos,31 integración (incluye loopback),16 E2E,10 Android,8 helpers,9 manuales/históricas y1 live. No equivalen a101 pruebas seguras ejecutables. Se conservan scripts antiguos; sus comandos no heredan automáticamente el guard del runner nuevo.
-
-Evidencia TEST-01: Node22.23.4,128 aprobadas/0 fallidas/0 omitidas en suite segura; integración PG18.6,62 aprobadas/0 fallidas/1 omisión condicional acreditada previamente en DB-01. No significa que todo el inventario, dispositivos o pruebas live se hayan ejecutado. PKG-01 añadió validación HTTP/MIME y Firefox aislada en su [informe](../specs/001-empaquetado-cliente/validation.md).
-
-Baseline medida con suite segura:47,72% líneas,82,66% ramas,62,92% funciones, **solo fuentes cargadas por esa suite**. Excluye dependencias/tests y no representa todo Backend, JS inline, navegador, integración ni Android. No se impusieron umbrales ni se modifica el análisis de calidad de otro compañero.
-
-El runner limpia entorno y limita conexiones Node a loopback; no es sandbox de código malicioso ni protección para scripts históricos. No ejecutar por defecto correo live, workers reales, push, restauraciones, pruebas nativas o comandos manuales. Los reportes deben revisarse antes de compartir; no publicar fixtures privados ni volcados de entorno.
+- **Suite segura:** 224 pruebas aprobadas, 0 fallidas (`npm test`, Node 22, 30/11/2026).
+- **CI:** la [ejecución 46467593559](https://github.com/NicolasAG-pe/Sedapal/actions/runs/46467593559) del PR #46 (`569ad64`) terminó correctamente en ambos jobs ([CI](CI.md)).
+- **Dispositivo físico:** la APK oficial R12 se probó en un POCO M4 Pro contra producción ([ANDROID](ANDROID.md#validación)).
 
 ## Cobertura para SonarQube
 
@@ -43,10 +38,3 @@ La cobertura válida combina tres fuentes sobre el mismo commit y un PostgreSQL 
 
 El análisis recibe los dos LCOV en `sonar.javascript.lcov.reportPaths`. La conversión del navegador descarta HTML en línea, vendor y configuración generada, y solo acepta scripts idénticos byte a byte al repositorio. `scripts/hidrobot-groq/` y `scripts/revisar-oceano.cjs` son arneses de prueba (`sonar.tests`). El Python productivo (`k8s/servicios/render.py`, `scripts/semilla.py`) no tiene informe de cobertura, porque el entorno no incluye `coverage.py`.
 
-## CI
-
-[Workflow](../.github/workflows/ci.yml): safe→integration en Node22, PostgreSQL18 efímero, sin secrets ni deploy. Ejecución remota del commit integrado en el PR #30 aprobada en ambos jobs; [SHA y enlace](CI.md). [Controles antes de publicar](../specs/004-integracion-continua/prepublication.md). No se exige repetir128/62 pruebas por un cambio exclusivamente documental.
-
-### Integridad del catálogo
-
-`test-catalog.cjs --write` y `--check` rechazan suites vacías, rutas fuera del inventario y pertenencias duplicadas antes de clasificar. Al agregar pruebas, elegir una única suite revisada o conservarlas fuera por defecto; regenerar el inventario después. CAT-01 añade nueve casos al grupo unit (23 archivos unitarios y3 de contrato). [Validación y límites actuales](../specs/006-contrato-catalogo/validation.md).

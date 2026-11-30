@@ -1,7 +1,8 @@
 # Kubernetes local integrado — avance 19
 
-**Clúster existente actualizado a 1.2.0:** usar [ACTUALIZACION-120.md](ACTUALIZACION-120.md)
-y `control-120.sh`. El `start.sh` histórico siguiente puede volver a seleccionar
+> Perfil anterior al laboratorio de servicios. El despliegue vigente en kind es [k8s/servicios](../README.md).
+
+**Clúster existente actualizado a 1.2.0:** usar `control-120.sh` (procedimiento en el [historial de Git](https://github.com/NicolasAG-pe/Sedapal/blob/v1.3.0-r12/k8s/avance19/ACTUALIZACION-120.md)). El `start.sh` histórico siguiente puede volver a seleccionar
 imágenes anteriores; no usarlo para encender el entorno actualizado.
 
 Entorno **exclusivo**: kind `hidro-avance19`, namespace `hidro-avance19`.

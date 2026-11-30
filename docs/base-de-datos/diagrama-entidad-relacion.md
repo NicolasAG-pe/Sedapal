@@ -330,6 +330,7 @@ erDiagram
         TIMESTAMPTZ vence_en
         SMALLINT intentos
         TIMESTAMPTZ usado_en
+        BOOLEAN ambito_admin
     }
     eventos_pago_proveedor {
         TEXT evento_id PK
@@ -424,6 +425,28 @@ erDiagram
         BIGINT actor_id FK
         TEXT motivo
         TIMESTAMPTZ fecha
+    }
+    padron_auditoria {
+        UUID id PK
+        VARCHAR(9) numero_suministro FK
+        BIGINT actor_id FK
+        TEXT accion
+        TEXT cambios
+        TIMESTAMPTZ fecha
+    }
+    padron_suministros {
+        VARCHAR(9) numero_suministro PK
+        BYTEA dni_hmac
+        VARCHAR(150) titular
+        VARCHAR(100) distrito
+        VARCHAR(150) zona
+        VARCHAR(120) contacto_autorizado
+        BOOLEAN habilitado
+        BOOLEAN sintetico
+        UUID revision
+        NUMERIC consumo_referencial_m3 "NUMERIC(10,2)"
+        NUMERIC facturacion_referencial "NUMERIC(10,2)"
+        BOOLEAN correo_autogestionado
     }
     pagos {
         BIGINT id_pago PK
@@ -533,6 +556,7 @@ erDiagram
         TIMESTAMPTZ vence_en
         TIMESTAMPTZ consumido_en
         BOOLEAN invalidado
+        UUID padron_revision
     }
     solicitudes_atencion {
         BIGINT id_solicitud PK
@@ -578,6 +602,7 @@ erDiagram
         TIMESTAMP fecha_registro
         BOOLEAN activo
         TIMESTAMPTZ correo_verificado_en
+        BYTEA codigo_admin_hash
     }
     usuarios ||..o{ suministros : "id_usuario"
     registros_correo_pendientes ||..o{ registros_correo_envios : "registro_id"
@@ -617,6 +642,8 @@ erDiagram
     suministros |o..o{ push_dispositivos : "id_suministro"
     push_dispositivos |o..o{ push_entregas : "id_dispositivo"
     notificaciones |o..o{ push_entregas : "id_notificacion"
+    padron_suministros ||..o{ padron_auditoria : "numero_suministro"
+    usuarios |o..o{ padron_auditoria : "actor_id"
 ```
 
 ## produccion-minima
@@ -893,6 +920,7 @@ erDiagram
         TIMESTAMPTZ vence_en
         SMALLINT intentos
         TIMESTAMPTZ usado_en
+        BOOLEAN ambito_admin
     }
     eventos_pago_proveedor {
         TEXT evento_id PK
@@ -987,6 +1015,28 @@ erDiagram
         BIGINT actor_id FK
         TEXT motivo
         TIMESTAMPTZ fecha
+    }
+    padron_auditoria {
+        UUID id PK
+        VARCHAR(9) numero_suministro FK
+        BIGINT actor_id FK
+        TEXT accion
+        TEXT cambios
+        TIMESTAMPTZ fecha
+    }
+    padron_suministros {
+        VARCHAR(9) numero_suministro PK
+        BYTEA dni_hmac
+        VARCHAR(150) titular
+        VARCHAR(100) distrito
+        VARCHAR(150) zona
+        VARCHAR(120) contacto_autorizado
+        BOOLEAN habilitado
+        BOOLEAN sintetico
+        UUID revision
+        NUMERIC consumo_referencial_m3 "NUMERIC(10,2)"
+        NUMERIC facturacion_referencial "NUMERIC(10,2)"
+        BOOLEAN correo_autogestionado
     }
     pagos {
         BIGINT id_pago PK
@@ -1096,6 +1146,7 @@ erDiagram
         TIMESTAMPTZ vence_en
         TIMESTAMPTZ consumido_en
         BOOLEAN invalidado
+        UUID padron_revision
     }
     solicitudes_atencion {
         BIGINT id_solicitud PK
@@ -1141,6 +1192,7 @@ erDiagram
         TIMESTAMP fecha_registro
         BOOLEAN activo
         TIMESTAMPTZ correo_verificado_en
+        BYTEA codigo_admin_hash
     }
     usuarios ||..o{ suministros : "id_usuario"
     registros_correo_pendientes ||..o{ registros_correo_envios : "registro_id"
@@ -1176,4 +1228,6 @@ erDiagram
     usuarios |o..o{ incidencia_eventos : "id_administrador"
     incidencias ||..o{ incidencia_cambios : "id_incidencia"
     usuarios ||..o{ incidencia_cambios : "id_administrador"
+    padron_suministros ||..o{ padron_auditoria : "numero_suministro"
+    usuarios |o..o{ padron_auditoria : "actor_id"
 ```

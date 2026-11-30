@@ -1,5 +1,5 @@
 'use strict';
-// Contrato interno MS-03: introspección de sesión de Auth (docs/microservices/04).
+// Contrato interno MS-03: introspección de sesión de Auth (docs/ARCHITECTURE.md).
 // Mismo esquema HMAC que notification-transport, con secreto exclusivo por pareja
 // de servicios. El cliente realiza UN intento; sin confirmación devuelve null y
 // cada consumidor aplica fail-closed por sí mismo (nunca autoriza por ausencia).

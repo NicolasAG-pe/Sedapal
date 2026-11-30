@@ -5,9 +5,9 @@ No describe el catálogo desplegado de Neon. No ejecutar init en una base existe
 | Perfil | Tablas | Columnas | FK | Índices totales | Secuencias | Funciones | Triggers |
 |---|---|---|---|---|---|---|---|
 | laboratorio-init | 22 | 186 | 29 | 50 | 10 | 8 | 10 |
-| laboratorio-ampliado | 27 | 254 | 38 | 64 | 10 | 15 | 17 |
+| laboratorio-ampliado | 29 | 275 | 40 | 68 | 10 | 15 | 17 |
 | produccion-minima | 19 | 159 | 21 | 42 | 9 | 3 | 3 |
-| produccion-extendida | 26 | 243 | 34 | 62 | 10 | 13 | 15 |
+| produccion-extendida | 28 | 264 | 36 | 66 | 10 | 13 | 15 |
 
 
 - **laboratorio-init**: init.sql completo. Incluye correo003/004/006, integridad005, 2FA007, operaciones008, piloto009/010 y seguimiento013. No incluye011/012/014.
@@ -46,3 +46,7 @@ El modelo JSON incluye hashes SHA256 de init y las14 migraciones. Ejecutar `pyth
 | Base-de-Datos/migrations/012_notificaciones_push.sql | 73e752439036287b985fc5f7dcca1715dda45565994dee443f1347d2e8dec271 |
 | Base-de-Datos/migrations/013_seguimiento_incidencias.sql | 74afba99d79a3bdd4afb034998cbbde13314db50ab2b6ce94ce67475be768c59 |
 | Base-de-Datos/migrations/014_compatibilidad_operaciones_produccion.sql | 35cf77eb8640f14356c4c40f88887ab5ab2ef83d4c98b5a34355f569327c8494 |
+| Base-de-Datos/migrations/015_contratos_microservicios.sql | 63d580734b9b749b07021e155e36dddc6587ed88c5728e8470d1a0cbb55366e4 |
+| Base-de-Datos/migrations/016_padron_titularidad.sql | b9f121df3d3723e9681f103dac14a37fa4fdd1de411e0bab4852d1d8a2a891de |
+| Base-de-Datos/migrations/017_acceso_administrativo.sql | 944dd0ff9072aa5cdf1ae80691f9121b8040c1a1b7d3df83f7a75bae1a306b28 |
+| Base-de-Datos/migrations/018_correo_autogestionado.sql | 80253e4f979e124ec44f864d1e4731d43cbb70d1f5d817eede3a7e679bd139c3 |

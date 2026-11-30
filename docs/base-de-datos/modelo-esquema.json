@@ -16,7 +16,11 @@
     "Base-de-Datos/migrations/011_recuperacion_clave.sql": "a01a68d757e5e51ddb134bd6f98a9351474708689a24d89759e37d82fb2c994f",
     "Base-de-Datos/migrations/012_notificaciones_push.sql": "73e752439036287b985fc5f7dcca1715dda45565994dee443f1347d2e8dec271",
     "Base-de-Datos/migrations/013_seguimiento_incidencias.sql": "74afba99d79a3bdd4afb034998cbbde13314db50ab2b6ce94ce67475be768c59",
-    "Base-de-Datos/migrations/014_compatibilidad_operaciones_produccion.sql": "35cf77eb8640f14356c4c40f88887ab5ab2ef83d4c98b5a34355f569327c8494"
+    "Base-de-Datos/migrations/014_compatibilidad_operaciones_produccion.sql": "35cf77eb8640f14356c4c40f88887ab5ab2ef83d4c98b5a34355f569327c8494",
+    "Base-de-Datos/migrations/015_contratos_microservicios.sql": "63d580734b9b749b07021e155e36dddc6587ed88c5728e8470d1a0cbb55366e4",
+    "Base-de-Datos/migrations/016_padron_titularidad.sql": "b9f121df3d3723e9681f103dac14a37fa4fdd1de411e0bab4852d1d8a2a891de",
+    "Base-de-Datos/migrations/017_acceso_administrativo.sql": "944dd0ff9072aa5cdf1ae80691f9121b8040c1a1b7d3df83f7a75bae1a306b28",
+    "Base-de-Datos/migrations/018_correo_autogestionado.sql": "80253e4f979e124ec44f864d1e4731d43cbb70d1f5d817eede3a7e679bd139c3"
   },
   "profiles": {
     "laboratorio-init": {
@@ -4580,6 +4584,17 @@
               "identity": false,
               "definition": "correo_verificado_en TIMESTAMPTZ",
               "source": "Base-de-Datos/init.sql:17"
+            },
+            "codigo_admin_hash": {
+              "name": "codigo_admin_hash",
+              "type": "BYTEA",
+              "declaration": "BYTEA",
+              "not_null": false,
+              "default": "",
+              "sequence": "",
+              "identity": false,
+              "definition": "codigo_admin_hash bytea CHECK (codigo_admin_hash IS NULL OR (rol = 'admin' AND octet_length(codigo_admin_hash) = 32))",
+              "source": "Base-de-Datos/migrations/017_acceso_administrativo.sql:4"
             }
           },
           "constraints": {
@@ -4610,6 +4625,16 @@
               "columns": [],
               "expression": "rol IN ('usuario', 'admin')",
               "source": "Base-de-Datos/init.sql:19"
+            },
+            "usuarios_codigo_admin_hash_check": {
+              "name": "usuarios_codigo_admin_hash_check",
+              "explicit": false,
+              "kind": "CHECK",
+              "columns": [
+                "codigo_admin_hash"
+              ],
+              "expression": "codigo_admin_hash IS NULL OR (rol = 'admin' AND octet_length(codigo_admin_hash) = 32)",
+              "source": "Base-de-Datos/migrations/017_acceso_administrativo.sql:4"
             }
           },
           "source": "Base-de-Datos/init.sql:10"
@@ -4844,6 +4869,17 @@
               "identity": false,
               "definition": "invalidado BOOLEAN NOT NULL DEFAULT FALSE",
               "source": "Base-de-Datos/init.sql:55"
+            },
+            "padron_revision": {
+              "name": "padron_revision",
+              "type": "UUID",
+              "declaration": "UUID",
+              "not_null": false,
+              "default": "",
+              "sequence": "",
+              "identity": false,
+              "definition": "padron_revision uuid",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:6"
             }
           },
           "constraints": {
@@ -6739,6 +6775,17 @@
               "identity": false,
               "definition": "usado_en TIMESTAMPTZ",
               "source": "Base-de-Datos/init.sql:334"
+            },
+            "ambito_admin": {
+              "name": "ambito_admin",
+              "type": "BOOLEAN",
+              "declaration": "BOOLEAN",
+              "not_null": true,
+              "default": "false",
+              "sequence": "",
+              "identity": false,
+              "definition": "ambito_admin boolean NOT NULL DEFAULT false",
+              "source": "Base-de-Datos/migrations/017_acceso_administrativo.sql:11"
             }
           },
           "constraints": {
@@ -9265,6 +9312,322 @@
             }
           },
           "source": "Base-de-Datos/migrations/012_notificaciones_push.sql:26"
+        },
+        "padron_suministros": {
+          "name": "padron_suministros",
+          "columns": {
+            "numero_suministro": {
+              "name": "numero_suministro",
+              "type": "VARCHAR(9)",
+              "declaration": "VARCHAR(9)",
+              "not_null": true,
+              "default": "",
+              "sequence": "",
+              "identity": false,
+              "definition": "numero_suministro varchar(9) PRIMARY KEY CHECK (numero_suministro ~ '^[0-9]{9}$')",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:9"
+            },
+            "dni_hmac": {
+              "name": "dni_hmac",
+              "type": "BYTEA",
+              "declaration": "BYTEA",
+              "not_null": true,
+              "default": "",
+              "sequence": "",
+              "identity": false,
+              "definition": "dni_hmac bytea NOT NULL CHECK (octet_length(dni_hmac)=32)",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:10"
+            },
+            "titular": {
+              "name": "titular",
+              "type": "VARCHAR(150)",
+              "declaration": "VARCHAR(150)",
+              "not_null": true,
+              "default": "",
+              "sequence": "",
+              "identity": false,
+              "definition": "titular varchar(150) NOT NULL",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:11"
+            },
+            "distrito": {
+              "name": "distrito",
+              "type": "VARCHAR(100)",
+              "declaration": "VARCHAR(100)",
+              "not_null": true,
+              "default": "",
+              "sequence": "",
+              "identity": false,
+              "definition": "distrito varchar(100) NOT NULL",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:12"
+            },
+            "zona": {
+              "name": "zona",
+              "type": "VARCHAR(150)",
+              "declaration": "VARCHAR(150)",
+              "not_null": true,
+              "default": "",
+              "sequence": "",
+              "identity": false,
+              "definition": "zona varchar(150) NOT NULL",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:13"
+            },
+            "contacto_autorizado": {
+              "name": "contacto_autorizado",
+              "type": "VARCHAR(120)",
+              "declaration": "VARCHAR(120)",
+              "not_null": false,
+              "default": "",
+              "sequence": "",
+              "identity": false,
+              "definition": "contacto_autorizado varchar(120)",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:14"
+            },
+            "habilitado": {
+              "name": "habilitado",
+              "type": "BOOLEAN",
+              "declaration": "BOOLEAN",
+              "not_null": true,
+              "default": "true",
+              "sequence": "",
+              "identity": false,
+              "definition": "habilitado boolean NOT NULL DEFAULT true",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:15"
+            },
+            "sintetico": {
+              "name": "sintetico",
+              "type": "BOOLEAN",
+              "declaration": "BOOLEAN",
+              "not_null": true,
+              "default": "false",
+              "sequence": "",
+              "identity": false,
+              "definition": "sintetico boolean NOT NULL DEFAULT false",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:16"
+            },
+            "revision": {
+              "name": "revision",
+              "type": "UUID",
+              "declaration": "UUID",
+              "not_null": true,
+              "default": "gen_random_uuid()",
+              "sequence": "",
+              "identity": false,
+              "definition": "revision uuid NOT NULL DEFAULT gen_random_uuid()",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:17"
+            },
+            "consumo_referencial_m3": {
+              "name": "consumo_referencial_m3",
+              "type": "NUMERIC(10,2)",
+              "declaration": "NUMERIC(10,2)",
+              "not_null": false,
+              "default": "",
+              "sequence": "",
+              "identity": false,
+              "definition": "consumo_referencial_m3 numeric(10,2) CHECK (consumo_referencial_m3 >= 0)",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:18"
+            },
+            "facturacion_referencial": {
+              "name": "facturacion_referencial",
+              "type": "NUMERIC(10,2)",
+              "declaration": "NUMERIC(10,2)",
+              "not_null": false,
+              "default": "",
+              "sequence": "",
+              "identity": false,
+              "definition": "facturacion_referencial numeric(10,2) CHECK (facturacion_referencial >= 0)",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:19"
+            },
+            "correo_autogestionado": {
+              "name": "correo_autogestionado",
+              "type": "BOOLEAN",
+              "declaration": "BOOLEAN",
+              "not_null": true,
+              "default": "false",
+              "sequence": "",
+              "identity": false,
+              "definition": "correo_autogestionado boolean NOT NULL DEFAULT false",
+              "source": "Base-de-Datos/migrations/018_correo_autogestionado.sql:4"
+            }
+          },
+          "constraints": {
+            "implícita_1": {
+              "name": "implícita_1",
+              "explicit": false,
+              "kind": "PRIMARY KEY",
+              "columns": [
+                "numero_suministro"
+              ],
+              "expression": "numero_suministro",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:9"
+            },
+            "padron_suministros_numero_suministro_check": {
+              "name": "padron_suministros_numero_suministro_check",
+              "explicit": false,
+              "kind": "CHECK",
+              "columns": [
+                "numero_suministro"
+              ],
+              "expression": "numero_suministro ~ '^[0-9]{9}$'",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:9"
+            },
+            "padron_suministros_dni_hmac_check": {
+              "name": "padron_suministros_dni_hmac_check",
+              "explicit": false,
+              "kind": "CHECK",
+              "columns": [
+                "dni_hmac"
+              ],
+              "expression": "octet_length(dni_hmac)=32",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:10"
+            },
+            "padron_suministros_consumo_referencial_m3_check": {
+              "name": "padron_suministros_consumo_referencial_m3_check",
+              "explicit": false,
+              "kind": "CHECK",
+              "columns": [
+                "consumo_referencial_m3"
+              ],
+              "expression": "consumo_referencial_m3 >= 0",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:18"
+            },
+            "padron_suministros_facturacion_referencial_check": {
+              "name": "padron_suministros_facturacion_referencial_check",
+              "explicit": false,
+              "kind": "CHECK",
+              "columns": [
+                "facturacion_referencial"
+              ],
+              "expression": "facturacion_referencial >= 0",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:19"
+            }
+          },
+          "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:8"
+        },
+        "padron_auditoria": {
+          "name": "padron_auditoria",
+          "columns": {
+            "id": {
+              "name": "id",
+              "type": "UUID",
+              "declaration": "UUID",
+              "not_null": true,
+              "default": "gen_random_uuid()",
+              "sequence": "",
+              "identity": false,
+              "definition": "id uuid PRIMARY KEY DEFAULT gen_random_uuid()",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:23"
+            },
+            "numero_suministro": {
+              "name": "numero_suministro",
+              "type": "VARCHAR(9)",
+              "declaration": "VARCHAR(9)",
+              "not_null": true,
+              "default": "",
+              "sequence": "",
+              "identity": false,
+              "definition": "numero_suministro varchar(9) NOT NULL REFERENCES public.padron_suministros(numero_suministro)",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:24"
+            },
+            "actor_id": {
+              "name": "actor_id",
+              "type": "BIGINT",
+              "declaration": "BIGINT",
+              "not_null": false,
+              "default": "",
+              "sequence": "",
+              "identity": false,
+              "definition": "actor_id bigint REFERENCES public.usuarios(id_usuario)",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:25"
+            },
+            "accion": {
+              "name": "accion",
+              "type": "TEXT",
+              "declaration": "TEXT",
+              "not_null": true,
+              "default": "",
+              "sequence": "",
+              "identity": false,
+              "definition": "accion text NOT NULL CHECK (accion IN ('alta','edicion','vinculacion','carga_demo'))",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:26"
+            },
+            "cambios": {
+              "name": "cambios",
+              "type": "TEXT",
+              "declaration": "TEXT",
+              "not_null": true,
+              "default": "'{}'",
+              "sequence": "",
+              "identity": false,
+              "definition": "cambios text[] NOT NULL DEFAULT '{}'",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:27"
+            },
+            "fecha": {
+              "name": "fecha",
+              "type": "TIMESTAMPTZ",
+              "declaration": "TIMESTAMPTZ",
+              "not_null": true,
+              "default": "clock_timestamp()",
+              "sequence": "",
+              "identity": false,
+              "definition": "fecha timestamptz NOT NULL DEFAULT clock_timestamp()",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:28"
+            }
+          },
+          "constraints": {
+            "implícita_1": {
+              "name": "implícita_1",
+              "explicit": false,
+              "kind": "PRIMARY KEY",
+              "columns": [
+                "id"
+              ],
+              "expression": "id",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:23"
+            },
+            "implícita_2": {
+              "name": "implícita_2",
+              "explicit": false,
+              "kind": "FOREIGN KEY",
+              "columns": [
+                "numero_suministro"
+              ],
+              "expression": "REFERENCES public.padron_suministros(numero_suministro)",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:24",
+              "target": "padron_suministros",
+              "target_columns": [
+                "numero_suministro"
+              ],
+              "on_delete": "NO ACTION",
+              "on_update": "NO ACTION"
+            },
+            "implícita_3": {
+              "name": "implícita_3",
+              "explicit": false,
+              "kind": "FOREIGN KEY",
+              "columns": [
+                "actor_id"
+              ],
+              "expression": "REFERENCES public.usuarios(id_usuario)",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:25",
+              "target": "usuarios",
+              "target_columns": [
+                "id_usuario"
+              ],
+              "on_delete": "NO ACTION",
+              "on_update": "NO ACTION"
+            },
+            "padron_auditoria_accion_check": {
+              "name": "padron_auditoria_accion_check",
+              "explicit": false,
+              "kind": "CHECK",
+              "columns": [
+                "accion"
+              ],
+              "expression": "accion IN ('alta','edicion','vinculacion','carga_demo')",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:26"
+            }
+          },
+          "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:22"
         }
       },
       "indexes": {
@@ -9466,6 +9829,22 @@
           "unique": false,
           "definition": "CREATE INDEX IF NOT EXISTS idx_push_entregas_pendientes ON public.push_entregas(disponible_en) WHERE estado IN('pendiente','reintento','procesando')",
           "source": "Base-de-Datos/migrations/012_notificaciones_push.sql:38",
+          "origin": "CREATE INDEX"
+        },
+        "padron_auditoria_fecha": {
+          "name": "padron_auditoria_fecha",
+          "table": "padron_auditoria",
+          "unique": false,
+          "definition": "CREATE INDEX IF NOT EXISTS padron_auditoria_fecha ON public.padron_auditoria(numero_suministro, fecha DESC)",
+          "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:30",
+          "origin": "CREATE INDEX"
+        },
+        "usuarios_codigo_admin_unico": {
+          "name": "usuarios_codigo_admin_unico",
+          "table": "usuarios",
+          "unique": true,
+          "definition": "CREATE UNIQUE INDEX IF NOT EXISTS usuarios_codigo_admin_unico ON public.usuarios(codigo_admin_hash) WHERE codigo_admin_hash IS NOT NULL",
+          "source": "Base-de-Datos/migrations/017_acceso_administrativo.sql:8",
           "origin": "CREATE INDEX"
         },
         "usuarios_pkey": {
@@ -9779,6 +10158,22 @@
           "definition": "UNIQUE btree (id_dispositivo, id_notificacion)",
           "source": "Base-de-Datos/migrations/012_notificaciones_push.sql:36",
           "origin": "derivado UNIQUE (nombre esperado, no pg_catalog)"
+        },
+        "padron_suministros_pkey": {
+          "name": "padron_suministros_pkey",
+          "table": "padron_suministros",
+          "unique": true,
+          "definition": "UNIQUE btree (numero_suministro)",
+          "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:9",
+          "origin": "derivado PRIMARY KEY (nombre esperado, no pg_catalog)"
+        },
+        "padron_auditoria_pkey": {
+          "name": "padron_auditoria_pkey",
+          "table": "padron_auditoria",
+          "unique": true,
+          "definition": "UNIQUE btree (id)",
+          "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:23",
+          "origin": "derivado PRIMARY KEY (nombre esperado, no pg_catalog)"
         }
       },
       "relations": [
@@ -10199,6 +10594,28 @@
           "on_delete": "NO ACTION",
           "on_update": "NO ACTION",
           "source": "Base-de-Datos/migrations/012_notificaciones_push.sql:28"
+        },
+        {
+          "table": "padron_auditoria",
+          "columns": "numero_suministro",
+          "target": "padron_suministros",
+          "target_columns": "numero_suministro",
+          "parent_per_child": "1",
+          "children_per_parent": "0..N",
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:24"
+        },
+        {
+          "table": "padron_auditoria",
+          "columns": "actor_id",
+          "target": "usuarios",
+          "target_columns": "id_usuario",
+          "parent_per_child": "0..1",
+          "children_per_parent": "0..N",
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:25"
         }
       ],
       "sequences": [
@@ -14202,6 +14619,17 @@
               "identity": false,
               "definition": "correo_verificado_en TIMESTAMPTZ",
               "source": "Base-de-Datos/init.sql:17"
+            },
+            "codigo_admin_hash": {
+              "name": "codigo_admin_hash",
+              "type": "BYTEA",
+              "declaration": "BYTEA",
+              "not_null": false,
+              "default": "",
+              "sequence": "",
+              "identity": false,
+              "definition": "codigo_admin_hash bytea CHECK (codigo_admin_hash IS NULL OR (rol = 'admin' AND octet_length(codigo_admin_hash) = 32))",
+              "source": "Base-de-Datos/migrations/017_acceso_administrativo.sql:4"
             }
           },
           "constraints": {
@@ -14232,6 +14660,16 @@
               "columns": [],
               "expression": "rol IN ('usuario', 'admin')",
               "source": "Base-de-Datos/init.sql:19"
+            },
+            "usuarios_codigo_admin_hash_check": {
+              "name": "usuarios_codigo_admin_hash_check",
+              "explicit": false,
+              "kind": "CHECK",
+              "columns": [
+                "codigo_admin_hash"
+              ],
+              "expression": "codigo_admin_hash IS NULL OR (rol = 'admin' AND octet_length(codigo_admin_hash) = 32)",
+              "source": "Base-de-Datos/migrations/017_acceso_administrativo.sql:4"
             }
           },
           "source": "Base-de-Datos/init.sql:10"
@@ -14466,6 +14904,17 @@
               "identity": false,
               "definition": "invalidado BOOLEAN NOT NULL DEFAULT FALSE",
               "source": "Base-de-Datos/init.sql:55"
+            },
+            "padron_revision": {
+              "name": "padron_revision",
+              "type": "UUID",
+              "declaration": "UUID",
+              "not_null": false,
+              "default": "",
+              "sequence": "",
+              "identity": false,
+              "definition": "padron_revision uuid",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:6"
             }
           },
           "constraints": {
@@ -16361,6 +16810,17 @@
               "identity": false,
               "definition": "usado_en TIMESTAMPTZ",
               "source": "Base-de-Datos/migrations/007_usuario_2fa.sql:32"
+            },
+            "ambito_admin": {
+              "name": "ambito_admin",
+              "type": "BOOLEAN",
+              "declaration": "BOOLEAN",
+              "not_null": true,
+              "default": "false",
+              "sequence": "",
+              "identity": false,
+              "definition": "ambito_admin boolean NOT NULL DEFAULT false",
+              "source": "Base-de-Datos/migrations/017_acceso_administrativo.sql:11"
             }
           },
           "constraints": {
@@ -18622,6 +19082,322 @@
             }
           },
           "source": "Base-de-Datos/migrations/013_seguimiento_incidencias.sql:22"
+        },
+        "padron_suministros": {
+          "name": "padron_suministros",
+          "columns": {
+            "numero_suministro": {
+              "name": "numero_suministro",
+              "type": "VARCHAR(9)",
+              "declaration": "VARCHAR(9)",
+              "not_null": true,
+              "default": "",
+              "sequence": "",
+              "identity": false,
+              "definition": "numero_suministro varchar(9) PRIMARY KEY CHECK (numero_suministro ~ '^[0-9]{9}$')",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:9"
+            },
+            "dni_hmac": {
+              "name": "dni_hmac",
+              "type": "BYTEA",
+              "declaration": "BYTEA",
+              "not_null": true,
+              "default": "",
+              "sequence": "",
+              "identity": false,
+              "definition": "dni_hmac bytea NOT NULL CHECK (octet_length(dni_hmac)=32)",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:10"
+            },
+            "titular": {
+              "name": "titular",
+              "type": "VARCHAR(150)",
+              "declaration": "VARCHAR(150)",
+              "not_null": true,
+              "default": "",
+              "sequence": "",
+              "identity": false,
+              "definition": "titular varchar(150) NOT NULL",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:11"
+            },
+            "distrito": {
+              "name": "distrito",
+              "type": "VARCHAR(100)",
+              "declaration": "VARCHAR(100)",
+              "not_null": true,
+              "default": "",
+              "sequence": "",
+              "identity": false,
+              "definition": "distrito varchar(100) NOT NULL",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:12"
+            },
+            "zona": {
+              "name": "zona",
+              "type": "VARCHAR(150)",
+              "declaration": "VARCHAR(150)",
+              "not_null": true,
+              "default": "",
+              "sequence": "",
+              "identity": false,
+              "definition": "zona varchar(150) NOT NULL",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:13"
+            },
+            "contacto_autorizado": {
+              "name": "contacto_autorizado",
+              "type": "VARCHAR(120)",
+              "declaration": "VARCHAR(120)",
+              "not_null": false,
+              "default": "",
+              "sequence": "",
+              "identity": false,
+              "definition": "contacto_autorizado varchar(120)",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:14"
+            },
+            "habilitado": {
+              "name": "habilitado",
+              "type": "BOOLEAN",
+              "declaration": "BOOLEAN",
+              "not_null": true,
+              "default": "true",
+              "sequence": "",
+              "identity": false,
+              "definition": "habilitado boolean NOT NULL DEFAULT true",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:15"
+            },
+            "sintetico": {
+              "name": "sintetico",
+              "type": "BOOLEAN",
+              "declaration": "BOOLEAN",
+              "not_null": true,
+              "default": "false",
+              "sequence": "",
+              "identity": false,
+              "definition": "sintetico boolean NOT NULL DEFAULT false",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:16"
+            },
+            "revision": {
+              "name": "revision",
+              "type": "UUID",
+              "declaration": "UUID",
+              "not_null": true,
+              "default": "gen_random_uuid()",
+              "sequence": "",
+              "identity": false,
+              "definition": "revision uuid NOT NULL DEFAULT gen_random_uuid()",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:17"
+            },
+            "consumo_referencial_m3": {
+              "name": "consumo_referencial_m3",
+              "type": "NUMERIC(10,2)",
+              "declaration": "NUMERIC(10,2)",
+              "not_null": false,
+              "default": "",
+              "sequence": "",
+              "identity": false,
+              "definition": "consumo_referencial_m3 numeric(10,2) CHECK (consumo_referencial_m3 >= 0)",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:18"
+            },
+            "facturacion_referencial": {
+              "name": "facturacion_referencial",
+              "type": "NUMERIC(10,2)",
+              "declaration": "NUMERIC(10,2)",
+              "not_null": false,
+              "default": "",
+              "sequence": "",
+              "identity": false,
+              "definition": "facturacion_referencial numeric(10,2) CHECK (facturacion_referencial >= 0)",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:19"
+            },
+            "correo_autogestionado": {
+              "name": "correo_autogestionado",
+              "type": "BOOLEAN",
+              "declaration": "BOOLEAN",
+              "not_null": true,
+              "default": "false",
+              "sequence": "",
+              "identity": false,
+              "definition": "correo_autogestionado boolean NOT NULL DEFAULT false",
+              "source": "Base-de-Datos/migrations/018_correo_autogestionado.sql:4"
+            }
+          },
+          "constraints": {
+            "implícita_1": {
+              "name": "implícita_1",
+              "explicit": false,
+              "kind": "PRIMARY KEY",
+              "columns": [
+                "numero_suministro"
+              ],
+              "expression": "numero_suministro",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:9"
+            },
+            "padron_suministros_numero_suministro_check": {
+              "name": "padron_suministros_numero_suministro_check",
+              "explicit": false,
+              "kind": "CHECK",
+              "columns": [
+                "numero_suministro"
+              ],
+              "expression": "numero_suministro ~ '^[0-9]{9}$'",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:9"
+            },
+            "padron_suministros_dni_hmac_check": {
+              "name": "padron_suministros_dni_hmac_check",
+              "explicit": false,
+              "kind": "CHECK",
+              "columns": [
+                "dni_hmac"
+              ],
+              "expression": "octet_length(dni_hmac)=32",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:10"
+            },
+            "padron_suministros_consumo_referencial_m3_check": {
+              "name": "padron_suministros_consumo_referencial_m3_check",
+              "explicit": false,
+              "kind": "CHECK",
+              "columns": [
+                "consumo_referencial_m3"
+              ],
+              "expression": "consumo_referencial_m3 >= 0",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:18"
+            },
+            "padron_suministros_facturacion_referencial_check": {
+              "name": "padron_suministros_facturacion_referencial_check",
+              "explicit": false,
+              "kind": "CHECK",
+              "columns": [
+                "facturacion_referencial"
+              ],
+              "expression": "facturacion_referencial >= 0",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:19"
+            }
+          },
+          "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:8"
+        },
+        "padron_auditoria": {
+          "name": "padron_auditoria",
+          "columns": {
+            "id": {
+              "name": "id",
+              "type": "UUID",
+              "declaration": "UUID",
+              "not_null": true,
+              "default": "gen_random_uuid()",
+              "sequence": "",
+              "identity": false,
+              "definition": "id uuid PRIMARY KEY DEFAULT gen_random_uuid()",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:23"
+            },
+            "numero_suministro": {
+              "name": "numero_suministro",
+              "type": "VARCHAR(9)",
+              "declaration": "VARCHAR(9)",
+              "not_null": true,
+              "default": "",
+              "sequence": "",
+              "identity": false,
+              "definition": "numero_suministro varchar(9) NOT NULL REFERENCES public.padron_suministros(numero_suministro)",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:24"
+            },
+            "actor_id": {
+              "name": "actor_id",
+              "type": "BIGINT",
+              "declaration": "BIGINT",
+              "not_null": false,
+              "default": "",
+              "sequence": "",
+              "identity": false,
+              "definition": "actor_id bigint REFERENCES public.usuarios(id_usuario)",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:25"
+            },
+            "accion": {
+              "name": "accion",
+              "type": "TEXT",
+              "declaration": "TEXT",
+              "not_null": true,
+              "default": "",
+              "sequence": "",
+              "identity": false,
+              "definition": "accion text NOT NULL CHECK (accion IN ('alta','edicion','vinculacion','carga_demo'))",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:26"
+            },
+            "cambios": {
+              "name": "cambios",
+              "type": "TEXT",
+              "declaration": "TEXT",
+              "not_null": true,
+              "default": "'{}'",
+              "sequence": "",
+              "identity": false,
+              "definition": "cambios text[] NOT NULL DEFAULT '{}'",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:27"
+            },
+            "fecha": {
+              "name": "fecha",
+              "type": "TIMESTAMPTZ",
+              "declaration": "TIMESTAMPTZ",
+              "not_null": true,
+              "default": "clock_timestamp()",
+              "sequence": "",
+              "identity": false,
+              "definition": "fecha timestamptz NOT NULL DEFAULT clock_timestamp()",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:28"
+            }
+          },
+          "constraints": {
+            "implícita_1": {
+              "name": "implícita_1",
+              "explicit": false,
+              "kind": "PRIMARY KEY",
+              "columns": [
+                "id"
+              ],
+              "expression": "id",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:23"
+            },
+            "implícita_2": {
+              "name": "implícita_2",
+              "explicit": false,
+              "kind": "FOREIGN KEY",
+              "columns": [
+                "numero_suministro"
+              ],
+              "expression": "REFERENCES public.padron_suministros(numero_suministro)",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:24",
+              "target": "padron_suministros",
+              "target_columns": [
+                "numero_suministro"
+              ],
+              "on_delete": "NO ACTION",
+              "on_update": "NO ACTION"
+            },
+            "implícita_3": {
+              "name": "implícita_3",
+              "explicit": false,
+              "kind": "FOREIGN KEY",
+              "columns": [
+                "actor_id"
+              ],
+              "expression": "REFERENCES public.usuarios(id_usuario)",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:25",
+              "target": "usuarios",
+              "target_columns": [
+                "id_usuario"
+              ],
+              "on_delete": "NO ACTION",
+              "on_update": "NO ACTION"
+            },
+            "padron_auditoria_accion_check": {
+              "name": "padron_auditoria_accion_check",
+              "explicit": false,
+              "kind": "CHECK",
+              "columns": [
+                "accion"
+              ],
+              "expression": "accion IN ('alta','edicion','vinculacion','carga_demo')",
+              "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:26"
+            }
+          },
+          "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:22"
         }
       },
       "indexes": {
@@ -18823,6 +19599,22 @@
           "unique": true,
           "definition": "CREATE UNIQUE INDEX IF NOT EXISTS uq_incidencia_evento_inicial ON public.incidencia_eventos(id_incidencia) WHERE tipo='registro'",
           "source": "Base-de-Datos/migrations/013_seguimiento_incidencias.sql:21",
+          "origin": "CREATE INDEX"
+        },
+        "padron_auditoria_fecha": {
+          "name": "padron_auditoria_fecha",
+          "table": "padron_auditoria",
+          "unique": false,
+          "definition": "CREATE INDEX IF NOT EXISTS padron_auditoria_fecha ON public.padron_auditoria(numero_suministro, fecha DESC)",
+          "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:30",
+          "origin": "CREATE INDEX"
+        },
+        "usuarios_codigo_admin_unico": {
+          "name": "usuarios_codigo_admin_unico",
+          "table": "usuarios",
+          "unique": true,
+          "definition": "CREATE UNIQUE INDEX IF NOT EXISTS usuarios_codigo_admin_unico ON public.usuarios(codigo_admin_hash) WHERE codigo_admin_hash IS NOT NULL",
+          "source": "Base-de-Datos/migrations/017_acceso_administrativo.sql:8",
           "origin": "CREATE INDEX"
         },
         "usuarios_pkey": {
@@ -19119,6 +19911,22 @@
           "unique": true,
           "definition": "UNIQUE btree (solicitud_id)",
           "source": "Base-de-Datos/migrations/013_seguimiento_incidencias.sql:23",
+          "origin": "derivado PRIMARY KEY (nombre esperado, no pg_catalog)"
+        },
+        "padron_suministros_pkey": {
+          "name": "padron_suministros_pkey",
+          "table": "padron_suministros",
+          "unique": true,
+          "definition": "UNIQUE btree (numero_suministro)",
+          "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:9",
+          "origin": "derivado PRIMARY KEY (nombre esperado, no pg_catalog)"
+        },
+        "padron_auditoria_pkey": {
+          "name": "padron_auditoria_pkey",
+          "table": "padron_auditoria",
+          "unique": true,
+          "definition": "UNIQUE btree (id)",
+          "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:23",
           "origin": "derivado PRIMARY KEY (nombre esperado, no pg_catalog)"
         }
       },
@@ -19496,6 +20304,28 @@
           "on_delete": "NO ACTION",
           "on_update": "NO ACTION",
           "source": "Base-de-Datos/migrations/013_seguimiento_incidencias.sql:24"
+        },
+        {
+          "table": "padron_auditoria",
+          "columns": "numero_suministro",
+          "target": "padron_suministros",
+          "target_columns": "numero_suministro",
+          "parent_per_child": "1",
+          "children_per_parent": "0..N",
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:24"
+        },
+        {
+          "table": "padron_auditoria",
+          "columns": "actor_id",
+          "target": "usuarios",
+          "target_columns": "id_usuario",
+          "parent_per_child": "0..1",
+          "children_per_parent": "0..N",
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "source": "Base-de-Datos/migrations/016_padron_titularidad.sql:25"
         }
       ],
       "sequences": [

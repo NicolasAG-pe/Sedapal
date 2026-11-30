@@ -39,10 +39,10 @@ class DictionaryTests(unittest.TestCase):
         self.assertIn('WHERE amount > 1',m['indexes']['idx_child_amount']['definition'])
 
     def test_real_totals_reviewed_against_ddl(self):
-        expected={'laboratorio-init':(22,186,29,50),'laboratorio-ampliado':(27,254,38,64),'produccion-minima':(19,159,21,42),'produccion-extendida':(26,243,34,62)}
+        expected={'laboratorio-init':(22,186,29,50),'laboratorio-ampliado':(29,275,40,68),'produccion-minima':(19,159,21,42),'produccion-extendida':(28,264,36,66)}
         for name,m in self.data['profiles'].items():
             self.assertEqual((len(m['tables']),sum(len(t['columns']) for t in m['tables'].values()),len(m['relations']),len(m['indexes'])),expected[name])
-        self.assertEqual(len(self.data['sources']),15)
+        self.assertEqual(len(self.data['sources']),19)
         # Listas de CREATE TABLE/ADD COLUMN independientes del clasificador.
         sql=dd.clean((dd.ROOT/'Base-de-Datos/init.sql').read_text())
         declared=set(re.findall(r'CREATE TABLE\s+(?:IF NOT EXISTS\s+)?(?:public\.)?(\w+)',sql,re.I))
@@ -67,7 +67,7 @@ class DictionaryTests(unittest.TestCase):
     def test_reconstructed_lab_uses_all_migrations_except_exclusive_014(self):
         init=(dd.ROOT/'Base-de-Datos/init.sql').read_text()
         sources=[('Base-de-Datos/init.sql',init.split(dd.MARKER)[0])]
-        sources += [(str(p.relative_to(dd.ROOT)),p.read_text()) for p in sorted((dd.ROOT/'Base-de-Datos/migrations').glob('*.sql')) if not p.name.startswith('014')]
+        sources += [(str(p.relative_to(dd.ROOT)),p.read_text()) for p in sorted((dd.ROOT/'Base-de-Datos/migrations').glob('*.sql')) if not p.name.startswith(('014','015'))]
         rebuilt=dd.parse(sources); lab=self.data['profiles']['laboratorio-ampliado']
         self.assertEqual(set(rebuilt['tables']),set(lab['tables']))
         for table in rebuilt['tables']:

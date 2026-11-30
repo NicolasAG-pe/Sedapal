@@ -1,13 +1,12 @@
 # Versiones y releases de las herramientas
 
-La aplicación usa el versionado de la [candidata local](../README.md#estado-actual-y-limitaciones). Las versiones resueltas de contenedores y herramientas corresponden a la observación del **2026-11-11** en `main`.
+Hidro-Mejora 1.3.0 R12 (Android versionCode 12). Las versiones resueltas de contenedores corresponden a la observación del **2026-11-11**. Las dependencias de Node y Android están fijadas por sus lockfiles y archivos Gradle, y se comprueban con los comandos del final.
 
 ## Regla de compatibilidad
 
 - Varias imágenes usan etiquetas flotantes (`node:22-alpine`, `nginx:stable-alpine`,
   `debian:bookworm-slim`, `postgres:18`). Se documenta la versión resuelta observada;
-  puede cambiar al reconstruir sin tocar el código. Fijar digests queda fuera de
-  este avance porque requiere validar cada plataforma.
+  puede cambiar al reconstruir sin tocar el código. No se fijan digests.
 - Las dependencias de Node sí están fijadas por `package-lock.json` y se instalan
   con `npm ci`.
 
@@ -20,8 +19,7 @@ La aplicación usa el versionado de la [candidata local](../README.md#estado-act
 | `backend` (API) | `node:22-alpine` | Node **22.23.4** | [Dockerfile](../Backend/Dockerfile) |
 | `db` (datos) | `postgres:18` | PostgreSQL **18.6** (Debian 13) | [compose](../compose.yaml) |
 
-Los cuatro servicios comparten `docs/ARCHITECTURE.md` como mapa de responsabilidades.
-Solo `web` y `admin` publican puertos; `backend:3000` y `db:5432` son internos.
+La tabla corresponde al monolito de `compose.yaml`. El laboratorio de servicios usa las mismas imágenes base ([ARCHITECTURE](ARCHITECTURE.md)). Solo `web` y `admin` publican puertos.
 
 ## Backend (fijado por `Backend/package-lock.json`)
 
@@ -47,6 +45,8 @@ Comprobar el valor vigente con
 |---|---|---|
 | `@capacitor/core`, `@capacitor/android`, `@capacitor/cli` | 7.6.9 | [package-lock](../package-lock.json) |
 | `@capacitor/app` | 7.1.2 | [package-lock](../package-lock.json) |
+| `@capacitor/camera` | 7.0.5 | [package-lock](../package-lock.json) |
+| `@capacitor/geolocation` | 7.1.8 | [package-lock](../package-lock.json) |
 | `@capacitor/push-notifications` | 7.0.7 | [package-lock](../package-lock.json) |
 | Gradle | 8.11.1 | [wrapper](../android/gradle/wrapper/gradle-wrapper.properties) |
 | Android Gradle Plugin | 8.7.2 | [build.gradle](../android/build.gradle) |

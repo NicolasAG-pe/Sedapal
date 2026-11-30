@@ -1,4 +1,6 @@
-# Notifications: transporte de correo (MS-02)
+# Servicio Notifications
+
+En el laboratorio se ejecuta desde la imagen común `hidromejora/api` de [compose.services.yaml](../../../compose.services.yaml). Esta guía describe su imagen independiente y el transporte de correo.
 
 Proceso Node 22 independiente, sin dependencias npm, tablas ni credenciales de
 Auth. Reutiliza los adaptadores Resend/Gmail existentes. Esta etapa extrae el

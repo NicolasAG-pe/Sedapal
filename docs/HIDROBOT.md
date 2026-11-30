@@ -1,32 +1,12 @@
-# Activación de HidroBot 3.0 en Hidro-Mejora
+# HidroBot
 
-## Instalación actual y alcance
+HidroBot es el asistente del cliente. Las consultas de recibos, pagos, vencimientos, consumos, incidencias y cortes se resuelven con los datos de la sesión. La orientación general usa un catálogo local y, si el servidor lo habilita, GroqCloud mediante `POST /api/chat`.
 
-El 18 de noviembre de 2026, `main` en GitHub incluía el PR #37 en
-`24ec28d55c824a4904abbf59c88c406606398c68`. El backend live en Render era
-`hidro-mejora-api`, deploy `dep-dbucg7uc6qcc73db7ma0`, commit
-`94fa05fb62aa49b85e85c889def3ab22e1ac170e`. Usa Docker con raíz `Backend`,
-una instancia, rama `main`, health check `/api/health` y autodespliegue y
-previews desactivados. La API pública devolvió 200 y
-`hidro-auth-2fa-v2` en health, 401 en sesión sin JWT y 404 en `POST /api/chat`.
-El preflight de `https://localhost` devolvió 204 y autorizó ese origen.
-[Render](https://dashboard.render.com/web/srv-db3f89qj9qps73fcvfbg).
-[PR #37](https://github.com/NicolasAG-pe/Sedapal/pull/37).
+- **Producción:** la API de Render monta la ruta mediante `Backend/services/conversation/production.cjs` dentro del monolito. Sin `CHAT_PROVIDER=groq` y una clave válida, responde con el catálogo local.
+- **Laboratorio:** `compose.conversation.yaml` añade el servicio `conversation` al perfil de `compose.services.yaml`. `CHAT_PROVIDER=simulated-generation` evita llamadas externas.
+- **Cliente:** `Frontend/assets/js/hidrobot-conversation.js` y `hidrobot-chat-client.js`. El catálogo `sedapal-knowledge.js` existe en el cliente y en el backend, y ambas copias deben coincidir.
 
-En Vercel, Admin respondió 200 y el último deploy de producción de
-`hidro-mehora-admin` estaba READY en `9556ec17`. El último intento de
-`sedapal` figuraba ERROR. Android se conecta directamente a la API HTTPS
-de Render y Admin no necesita otro despliegue para este cambio.
-[Admin](https://hidro-mehora-admin.vercel.app).
-
-La APK oficial 1.2.0/código 6 trae el catálogo local y carece del cliente
-de chat v2. La actualización 1.2.1/código 7 incorpora el cliente al runtime
-Capacitor, conserva FCM, paquete `pe.edu.hidromejora.app`, firma permanente,
-API HTTPS y origen WebView `https://localhost`. Su SHA-256 es
-`438713856c33bd9ffa0e6d44db063f7ac1640caf8ed3c8c21b404cb642834957`.
-La candidata está compilada y queda local. La prueba de actualización en
-dispositivo y la publicación se hacen en la ventana autorizada.
-[APK oficial 1.2.0](https://github.com/NicolasAG-pe/Sedapal/releases/tag/v1.2.0).
+Las referencias a la empresa son informativas. Hidro-Mejora no tiene vínculo oficial con SEDAPAL.
 
 ## Ruta, datos y respaldo
 
@@ -125,7 +105,7 @@ la API. Guardar y desplegar el mismo SHA para aplicar los cambios en Render.
    sesión existente, perfil, recibos, configuración de pagos, incidencias
    y Socket.IO con la APK oficial vigente. Mantén los flujos externos
    sensibles en su estado productivo aprobado. [Despliegues Render](https://render.com/docs/deploys).
-3. Con autorización de instalación, verifica que 1.2.1 actualiza 1.2.0 sin
+3. Con autorización de instalación, verifica que la APK oficial se actualiza sin
    desinstalar, conserva sesión, usa la misma API y muestra catálogo y
    fuente oficial. Con autorización de Groq, aplica el alcance limitado
    del cuadro y comprueba un turno público con la cuenta sintética. Por
@@ -150,12 +130,12 @@ la API. Guardar y desplegar el mismo SHA para aplicar los cambios en Render.
   estable capturado antes del cambio. Verifica sus variables privadas
   antes de confirmar. Render puede recuperar las del deploy objetivo.
   La versión de referencia observada es `dep-dbucg7uc6qcc73db7ma0`.
-  La APK 1.2.1 cae al catálogo local ante 404 y conserva el hostname y
+  La APK oficial cae al catálogo local ante 404 y conserva el hostname y
   las rutas de negocio anteriores. Comprueba de nuevo health, sesión,
   recibos y Socket.IO. La reversión de la aplicación no requiere cambios
   de datos. [Rollback Render](https://render.com/docs/rollbacks).
 - Si el problema está en Android, detén la distribución y conserva ambas
-  APK. Para instalaciones que ya tengan código 7, una corrección requiere
+  APK. Una corrección para las instalaciones existentes requiere
   la misma firma y un código mayor. [Actualización Android](ANDROID-RELEASE.md).
 
 ## Diagnóstico de respuestas generativas
@@ -172,7 +152,7 @@ La marca con guion en el extracto de recibos también podía provocar ese
 código. El adaptador ofrecía al modelo oraciones que luego rechazaba.
 Ahora envía oraciones compatibles con los mismos filtros, pide redacción
 impersonal con palabras de los extractos y exige sustento en el subconjunto
-realmente enviado. La APK 1.2.1 sigue aceptando el formato v2 y sus fuentes.
+realmente enviado. La APK oficial acepta el formato v2 y sus fuentes.
 
 Al rechazar una respuesta, el backend mantiene el catálogo y registra
 `[conversation] GROQ_INVALID_OUTPUT <motivo>` como máximo una vez por
@@ -196,7 +176,7 @@ y datos de sesión.
    cuanto el deploy se pone live.
 2. Verifica `/api/health` y `/api/auth/capabilities`. Con una cuenta autorizada,
    revisa sesión, recibos y consumos mediante consultas de lectura.
-3. Para la inferencia autorizada, inicia sesión en la APK 1.2.1 con la cuenta
+3. Para la inferencia autorizada, inicia sesión en la APK oficial con la cuenta
    de validación y pregunta «¿Cómo ahorrar agua?». Confirma HTTP 200 y
    `mode=generated` en el cliente de diagnóstico autorizado, o el rótulo
    «Orientación generada» con «Consultar fuente oficial» en la APK.
