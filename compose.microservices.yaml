@@ -27,7 +27,7 @@ services:
     environment:
       POSTGRES_DB: hm_email_lab
       POSTGRES_USER: hm_fixture
-      POSTGRES_PASSWORD: fixture-only-not-production
+      POSTGRES_PASSWORD: "${LAB_DB_PASSWORD:?Falta LAB_DB_PASSWORD: genera .env.microservicios con .env.microservicios.example}"
     # El servicio se llama "db" porque obtenerConfiguracion() considera ese
     # host local (sslmode disable) para DATABASE_URL del laboratorio.
     expose:
@@ -49,13 +49,13 @@ services:
     # Las migraciones 003/006/007/011 son repetibles (probado en la integración
     # PostgreSQL 18); se reaplican en cada arranque del laboratorio.
     command: >
-      sh -c "for m in 003_verificacion_correo 006_correo_outbox 007_usuario_2fa 011_recuperacion_clave; do
+      sh -c "for m in 003_verificacion_correo 006_correo_outbox 007_usuario_2fa 011_recuperacion_clave 016_padron_titularidad 017_acceso_administrativo; do
                echo Aplicando $$m;
                psql -v ON_ERROR_STOP=1 -h db -U hm_fixture -d hm_email_lab -f /sql/migrations/$$m.sql || exit 1;
              done;
              echo Migraciones aplicadas."
     environment:
-      PGPASSWORD: fixture-only-not-production
+      PGPASSWORD: "${LAB_DB_PASSWORD:?Falta LAB_DB_PASSWORD: genera .env.microservicios con .env.microservicios.example}"
     volumes:
       - ./Base-de-Datos:/sql:ro
     networks:
@@ -72,7 +72,9 @@ services:
     environment:
       PORT: "3100"
       NODE_ENV: test
-      DATABASE_URL: "postgresql://hm_fixture:fixture-only-not-production@db:5432/hm_email_lab"
+      DATABASE_URL: "postgresql://hm_fixture:${LAB_DB_PASSWORD:?Falta LAB_DB_PASSWORD: genera .env.microservicios con .env.microservicios.example}@db:5432/hm_email_lab"
+      SUPPLY_OWNERSHIP_KEY: ${LAB_SUPPLY_OWNERSHIP_KEY:-}
+      SUPPLY_OWNERSHIP_DEMO: "1"
       AUTH_TOKEN_SECRET: "${LAB_AUTH_TOKEN_SECRET:?Falta LAB_AUTH_TOKEN_SECRET: genera .env.microservicios con .env.microservicios.example}"
       EMAIL_OTP_SECRET: "${LAB_EMAIL_OTP_SECRET:?Falta LAB_EMAIL_OTP_SECRET: genera .env.microservicios con .env.microservicios.example}"
       EMAIL_OUTBOX_KEY: "${LAB_EMAIL_OUTBOX_KEY:?Falta LAB_EMAIL_OUTBOX_KEY: genera .env.microservicios con .env.microservicios.example}"
@@ -131,7 +133,7 @@ services:
     environment:
       NODE_ENV: test
       EMAIL_WORKER_ENABLED: "1"
-      EMAIL_WORKER_DATABASE_URL: "postgresql://hm_fixture:fixture-only-not-production@db:5432/hm_email_lab"
+      EMAIL_WORKER_DATABASE_URL: "postgresql://hm_fixture:${LAB_DB_PASSWORD:?Falta LAB_DB_PASSWORD: genera .env.microservicios con .env.microservicios.example}@db:5432/hm_email_lab"
       EMAIL_WORKER_EXPECTED_DATABASE: hm_email_lab
       EMAIL_OUTBOX_KEY: "${LAB_EMAIL_OUTBOX_KEY:?Falta LAB_EMAIL_OUTBOX_KEY: genera .env.microservicios con .env.microservicios.example}"
       EMAIL_PROVIDER: resend

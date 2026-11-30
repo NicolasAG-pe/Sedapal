@@ -1,12 +1,13 @@
 # Documentación técnica
 
-Guías del código 1.2.0 integrado en `main`, referencia `4f15173` comprobada el 2026-11-11, sin certificar el estado productivo. Las evidencias anteriores conservan su fecha, SHA y alcance; no son resultados ejecutados nuevamente.
+Guías de la candidata local 1.3.0. Las evidencias anteriores conservan su fecha, SHA y alcance.
 
 | Tema | Referencia |
 |---|---|
 | Producto y estado | [README](../README.md), [CHANGELOG](../CHANGELOG.md) |
-| Arquitectura y clientes | [Arquitectura](ARCHITECTURE.md), [Android](ANDROID.md) |
-| Docker aislado | [Desarrollo local](LOCAL-DEVELOPMENT.md) |
+| Arquitectura y clientes | [Arquitectura](ARCHITECTURE.md), [diagramas editables](diagramas/), [Android](ANDROID.md) |
+| Docker y Kubernetes | [Ubuntu Server](UBUNTU.md), [desarrollo local](LOCAL-DEVELOPMENT.md) |
+| Titularidad | [Padrón, seguridad y operación](TITULARIDAD.md) |
 | Versiones y releases | [Versiones de herramientas](VERSIONES.md) |
 | Datos y perfiles | [PostgreSQL](DATABASE.md), [diccionario](base-de-datos/diccionario-de-datos.md), [DER](base-de-datos/diagrama-entidad-relacion.md), [Excel](base-de-datos/diccionario-de-datos.xlsx) |
 | API y contratos por dominio | [API](API.md) |
@@ -14,7 +15,7 @@ Guías del código 1.2.0 integrado en `main`, referencia `4f15173` comprobada el
 | Pruebas y evidencia | [Pruebas](TESTING.md) |
 | Especificaciones y proceso | [SDD + RPI](SDD-RPI.md), [specs](../specs/README.md) |
 | CI y evidencia remota | [CI](CI.md), [auditoría previa](../specs/004-integracion-continua/prepublication.md) |
-| Destinos y publicación restringida | [Despliegue](DEPLOYMENT.md), [firma Android](ANDROID-RELEASE.md) |
+| Destinos y publicación restringida | [Despliegue](DEPLOYMENT.md), [firma Android](ANDROID-RELEASE.md), [publicación en GitHub](PUBLICACION.md) |
 | Mantenimiento | [Guía](MAINTENANCE.md), revisar sus prerrequisitos antes de operaciones manuales |
 
 ## Referencias especializadas e históricas

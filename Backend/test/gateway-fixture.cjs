@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { fork } = require('node:child_process');
+const { coverageEnv } = require('./child-coverage.cjs');
 const path = require('node:path');
 const net = require('node:net');
 const { createSender } = require('../notification-transport');
@@ -23,7 +24,7 @@ exports.start = async ({ t, env, db, authBase }) => {
     let child, exited, logs = '';
     async function launch() {
         child = fork(path.resolve(__dirname, '../services/notifications/server.cjs'), [], { silent: true, env: {
-            PATH: process.env.PATH, NODE_ENV: 'test', PORT: String(port), EMAIL_PROVIDER: 'resend',
+            ...coverageEnv(), PATH: process.env.PATH, NODE_ENV: 'test', PORT: String(port), EMAIL_PROVIDER: 'resend',
             NOTIFICATIONS_INTERNAL_SECRET: secret, NOTIFICATIONS_DELIVERY_MODE: 'stub'
         } });
         child.stdout.on('data', b => { logs += b; }); child.stderr.on('data', b => { logs += b; });
@@ -76,7 +77,7 @@ exports.start = async ({ t, env, db, authBase }) => {
             assert.equal((await request('/api/me/incidencias/' + incident.data.incidencia.id_incidencia + '/seguimiento', { token })).res.status, 200);
         },
         recovery: async ({ request, cuenta, token }) => {
-            const pending = await request('/api/auth/password-recovery/request', { metodo: 'POST', cuerpo: { correo: cuenta.correo, solicitud_id: crypto.randomUUID() } });
+            const pending = await request('/api/auth/password-recovery/request', { metodo: 'POST', cuerpo: { numero_suministro: cuenta.numero_suministro, dni: cuenta.dni, solicitud_id: crypto.randomUUID() } });
             assert.equal(pending.res.status, 202);
             const job = (await db.query('SELECT * FROM recuperacion_clave_outbox WHERE solicitud_id=$1', [pending.data.solicitud_id])).rows[0];
             const message = JSON.parse(C.open(job.payload, Buffer.from(env.PASSWORD_RECOVERY_OUTBOX_KEY, 'base64'), job.id, job.solicitud_id));

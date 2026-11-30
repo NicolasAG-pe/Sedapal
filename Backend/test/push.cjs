@@ -65,16 +65,9 @@ async function user(admin = false) {
       )
     ).data;
   if (admin) {
-    await ctx.db.query("UPDATE usuarios SET rol='admin' WHERE id_usuario=$1", [
-      d.usuario.id_usuario,
-    ]);
-    d.token = (
-      await ctx.request(
-        "login",
-        { numero_suministro: a.numero_suministro, password: a.password },
-        200,
-      )
-    ).data.token;
+    const { adminAccess, loginAdmin } = require("./admin-access-fixture.cjs");
+    const access = await adminAccess(ctx.db, d.usuario.id_usuario);
+    d.token = (await loginAdmin(ctx.request, access, a.password)).token;
   }
   return {
     ...a,

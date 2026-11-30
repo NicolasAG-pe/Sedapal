@@ -1,7 +1,7 @@
 /* Recuperación pública: código y permiso solo en memoria; nunca crea una sesión. */
 (function (global) {
   "use strict";
-  global.createHMPasswordRecovery = function ({ container, onOpen, onClose }) {
+  global.createHMPasswordRecovery = function ({ container, onOpen, onClose, admin = false }) {
     container.innerHTML = `
       <section class="password-recovery" aria-labelledby="recovery-title">
         <h2 id="recovery-title">Recuperar contraseña</h2>
@@ -9,7 +9,12 @@
         <p id="recovery-message" role="status" aria-live="polite"></p>
         <p id="recovery-error" role="alert" tabindex="-1"></p>
         <form id="recovery-request">
+          ${admin ? `
           <div class="field"><label for="recovery-email">Correo registrado</label><input id="recovery-email" type="email" autocomplete="email" maxlength="120" required></div>
+          ` : `
+          <div class="field"><label for="recovery-supply">Número de suministro</label><input id="recovery-supply" inputmode="numeric" autocomplete="off" pattern="[0-9]{9}" maxlength="9" minlength="9" required></div>
+          <div class="field"><label for="recovery-dni">DNI del titular</label><input id="recovery-dni" type="password" inputmode="numeric" autocomplete="off" pattern="[0-9]{8}" maxlength="8" minlength="8" required></div>
+          `}
           <button class="btn btn-primary" type="submit">Solicitar código</button>
         </form>
         <form id="recovery-verify" hidden>
@@ -30,7 +35,7 @@
     const el = (name) => container.querySelector("#recovery-" + name);
     let id = "",
       permission = "",
-      email = "",
+      identity = null,
       generation = 0,
       busy = false,
       controller,
@@ -43,14 +48,15 @@
       for (const n of ["request", "verify", "complete"])
         el(n).hidden = n !== name;
       el(
-        name === "request" ? "email" : name === "verify" ? "code" : "password",
+        name === "request" ? (admin ? "email" : "supply") : name === "verify" ? "code" : "password",
       ).focus();
     }
     function clear() {
       generation++;
       controller?.abort();
       clearInterval(timer);
-      id = permission = email = "";
+      id = permission = "";
+      identity = null;
       busy = false;
       nextRequest = 0;
       for (const f of container.querySelectorAll("form")) f.reset();
@@ -97,7 +103,11 @@
         clearTimeout(deadline);
       }
     }
-    async function run(task) {
+    // Los manejadores de eventos no esperan la tarea: run() la ejecuta y atiende cualquier rechazo.
+    function run(task) {
+      execute(task).catch((error) => console.error("Recuperación de cuenta", error));
+    }
+    async function execute(task) {
       if (busy) return;
       busy = true;
       const epoch = generation;
@@ -127,22 +137,25 @@
     async function send(current) {
       const data = await request("request", {
         solicitud_id: id,
-        correo: email,
+        ...identity,
       });
       if (!current()) return;
       nextRequest = Date.now() + 60000;
       clearInterval(timer);
       timer = setInterval(cooldown, 1000);
       message(data.mensaje);
+      el("request").reset();
       step("verify");
     }
     el("request").addEventListener("submit", (event) => {
       event.preventDefault();
       if (!el("request").reportValidity()) return;
-      const value = el("email").value.trim().toLowerCase();
+      const value = admin
+        ? { correo: el("email").value.trim().toLowerCase(), tipo: "admin" }
+        : { numero_suministro: el("supply").value, dni: el("dni").value };
       // Una respuesta perdida reintenta la misma UUID; no genera otra solicitud.
-      if (!id || email !== value) id = crypto.randomUUID();
-      email = value;
+      if (!id || JSON.stringify(identity) !== JSON.stringify(value)) id = crypto.randomUUID();
+      identity = value;
       run(send);
     });
     el("resend").addEventListener("click", () => {
@@ -175,6 +188,7 @@
         message(
           "Código validado. Tienes como máximo 2 minutos para guardar la contraseña.",
         );
+        identity = null;
         step("complete");
       });
     });

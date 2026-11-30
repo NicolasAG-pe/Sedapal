@@ -12,6 +12,7 @@ const sessionEnded = () => ({ error: { status: 401, codigo: 'SESSION_REAUTH_REQU
 // Un token anterior sigue siendo válido solo para una cuenta que nunca cambió 2FA.
 function permiteSesion(token, row) {
     const version = Number(row.mfa_version || 0);
+    if (row.rol === 'admin' && !row.mfa_activo) return false;
     return token.rol === row.rol && (!token.token_use || token.token_use === 'access') && (token.mfa_version ?? 0) === version && (!row.mfa_activo ||
         (Array.isArray(token.amr) && token.amr.includes('pwd') &&
         (token.amr.includes('otp') || token.amr.includes('recovery'))));
@@ -32,9 +33,9 @@ function crearDosFactores({ pool, verificarClave, emitirSesion, cerrarSockets = 
     async function account(c, id) {
         // Orden de locks uniforme: usuario, estado 2FA y después desafío/códigos.
         const { rows: [u] } = await c.query(`SELECT u.id_usuario,u.correo,u.clave_hash,u.rol,u.activo,
-            s.id_suministro,s.numero_suministro FROM usuarios u JOIN suministros s USING(id_usuario)
+            s.id_suministro,s.numero_suministro FROM usuarios u LEFT JOIN suministros s USING(id_usuario)
             WHERE u.id_usuario=$1 FOR UPDATE OF u`, [id]);
-        if (!u || u.activo !== true || !['usuario','admin'].includes(u.rol)) return null;
+        if (!u || u.activo !== true || !(u.rol === 'admin' || (u.rol === 'usuario' && u.id_suministro))) return null;
         await c.query('INSERT INTO usuario_2fa(id_usuario) VALUES ($1) ON CONFLICT DO NOTHING', [id]);
         const { rows: [m] } = await c.query(`SELECT *,clock_timestamp() AS ahora FROM usuario_2fa WHERE id_usuario=$1 FOR UPDATE`, [id]);
         return { u, m, now: new Date(m.ahora).getTime() };
@@ -155,6 +156,7 @@ function crearDosFactores({ pool, verificarClave, emitirSesion, cerrarSockets = 
             return finish(result);
         },
         async disable(id, body, actor) {
+            if (actor?.rol === 'admin') return fail(403, 'El segundo factor es obligatorio para administradores.');
             const result = await manage(id, body, async (c, a) => {
                 if (!a.m.activo) return fail(409, 'La verificación en dos pasos ya está desactivada.');
                 await c.query(`UPDATE usuario_2fa SET activo=FALSE,secreto=NULL,pendiente_secreto=NULL,pendiente_hasta=NULL,
@@ -176,13 +178,13 @@ function crearDosFactores({ pool, verificarClave, emitirSesion, cerrarSockets = 
             const opaque = crypto.randomBytes(32).toString('base64url');
             return tx(async c => {
                 const a = await account(c,u.id_usuario);
-                if (!a || !a.m.activo || a.m.version !== u.mfa_version || a.u.clave_hash !== u.clave_hash) return invalid();
+                if (!a || a.u.rol !== u.rol || !a.m.activo || a.m.version !== u.mfa_version || a.u.clave_hash !== u.clave_hash) return invalid();
                 if (locked(a)) return fail(429, 'Demasiados intentos. Espera quince minutos.');
                 const { rows: [count] } = await c.query(`SELECT count(*)::int n FROM desafios_2fa
                     WHERE id_usuario=$1 AND usado_en IS NULL AND vence_en>clock_timestamp()`, [u.id_usuario]);
                 if (count.n >= 10) return fail(429, 'Demasiados desafíos. Espera cinco minutos antes de reintentar.');
-                await c.query(`INSERT INTO desafios_2fa(id_hash,id_usuario,version,clave_huella,vence_en)
-                    VALUES ($1,$2,$3,$4,clock_timestamp()+INTERVAL '5 minutes')`, [sha(opaque), u.id_usuario, u.mfa_version, sha(u.clave_hash)]);
+                await c.query(`INSERT INTO desafios_2fa(id_hash,id_usuario,version,clave_huella,ambito_admin,vence_en)
+                    VALUES ($1,$2,$3,$4,$5,clock_timestamp()+INTERVAL '5 minutes')`, [sha(opaque), u.id_usuario, u.mfa_version, sha(u.clave_hash), u.rol === 'admin']);
                 return { estado: 'segundo_factor', rol:a.u.rol, desafio: opaque, vence_en: new Date(a.now + 300000).toISOString(),
                     mensaje: 'Ingresa tu código de autenticador o recuperación. Si tu aplicación no lo permite, actualízala.' };
             });
@@ -198,7 +200,7 @@ function crearDosFactores({ pool, verificarClave, emitirSesion, cerrarSockets = 
                 if (!a || !a.m.activo) return invalid();
                 const { rows: [d] } = await c.query('SELECT * FROM desafios_2fa WHERE id_hash=$1 FOR UPDATE', [hash]);
                 if (locked(a)) return fail(429, 'Demasiados intentos. Espera quince minutos.');
-                if (!d || d.usado_en || d.intentos >= 5 || new Date(d.vence_en).getTime() <= a.now || d.version !== a.m.version || d.clave_huella !== sha(a.u.clave_hash)) return invalid();
+                if (!d || d.ambito_admin !== (a.u.rol === 'admin') || d.usado_en || d.intentos >= 5 || new Date(d.vence_en).getTime() <= a.now || d.version !== a.m.version || d.clave_huella !== sha(a.u.clave_hash)) return invalid();
                 const method = await factor(c, a, body.codigo);
                 if (!method) {
                     await c.query('UPDATE desafios_2fa SET intentos=intentos+1 WHERE id_hash=$1', [hash]);return bad(c, a);

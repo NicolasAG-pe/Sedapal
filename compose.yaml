@@ -14,14 +14,14 @@ services:
     # WEB_PORT configurable: 8080 en desarrollo, 80 en producción
     # (ver WEB_PORT=80 en .env.production.example). No tocar 3000/5432.
     ports:
-      - "${WEB_PORT:-8080}:80"
+      - "${HTTP_BIND_ADDR:-0.0.0.0}:${WEB_PORT:-8080}:80"
     networks:
       - edge
     depends_on:
       backend:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost/ > /dev/null 2>&1 || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ > /dev/null 2>&1 || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -33,7 +33,7 @@ services:
       context: .
       dockerfile: Admin/Dockerfile
     ports:
-      - "${ADMIN_PORT:-8081}:80"
+      - "${HTTP_BIND_ADDR:-0.0.0.0}:${ADMIN_PORT:-8081}:80"
     networks:
       - edge
     depends_on:
@@ -57,6 +57,8 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      SUPPLY_OWNERSHIP_KEY: ${SUPPLY_OWNERSHIP_KEY:-}
+      SUPPLY_OWNERSHIP_DEMO: ${SUPPLY_OWNERSHIP_DEMO:-0}
       AUTH_TOKEN_SECRET: ${AUTH_TOKEN_SECRET}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:8080,http://localhost:8081}
       NODE_ENV: ${NODE_ENV:-development}
@@ -105,6 +107,10 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql
       - ./Base-de-Datos/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./Base-de-Datos/migrations/011_recuperacion_clave.sql:/docker-entrypoint-initdb.d/11-recuperacion.sql:ro
+      - ./Base-de-Datos/migrations/012_notificaciones_push.sql:/docker-entrypoint-initdb.d/12-notificaciones.sql:ro
+      - ./Base-de-Datos/migrations/016_padron_titularidad.sql:/docker-entrypoint-initdb.d/16-titularidad.sql:ro
+      - ./Base-de-Datos/migrations/017_acceso_administrativo.sql:/docker-entrypoint-initdb.d/17-acceso-admin.sql:ro
 
     healthcheck:
       test:

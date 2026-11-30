@@ -5,8 +5,9 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {execFileSync}=require('node:child_process');
 const {buildWeb}=require('../build-web');
 const root=path.resolve(__dirname,'../..');
-const {chromium,devices}=require(process.env.HIDRO_PLAYWRIGHT_MODULE || path.join(root,'artifacts/vercel-validation/tools/node_modules/playwright'));
+const {chromium,devices}=require(process.env.HIDRO_PLAYWRIGHT_MODULE || 'playwright');
 const {iniciar}=require('../../Backend/test/email-api.cjs');
+const {authorizeSupply}=require('../../Backend/test/supply-ownership-fixture.cjs');
 const {cancelarEventos}=require('../../Backend/email-outbox');
 const origin='https://localhost',api='https://api.compat.fixture.test';
 let ctx,browser,runtime,adminRuntime,sequence=300,ip=1;
@@ -17,7 +18,7 @@ before(async()=>{
  ctx=await iniciar({autoDrain:false});
  runtime=fs.mkdtempSync(path.join(os.tmpdir(),'hidro-transition-'));buildWeb('android',{API_BASE_URL:api},runtime);
  adminRuntime=fs.mkdtempSync(path.join(os.tmpdir(),'hidro-admin-2fa-'));buildWeb('admin',{API_BASE_URL:api},adminRuntime);
- browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+ browser=await chromium.launch({headless:true,executablePath:process.env.HIDRO_CHROMIUM_EXECUTABLE,args:['--no-sandbox']});
 });
 after(async()=>{if(browser)await browser.close();if(ctx)await ctx.close();delete process.env.TOTP_ENCRYPTION_KEY;});
 async function fixture(t,{legacy=false,legacyVerification=false,admin=false,device='Pixel 5',viewport}={}){
@@ -62,8 +63,9 @@ async function fixture(t,{legacy=false,legacyVerification=false,admin=false,devi
  });
  await page.goto(origin);
  const account=ctx.registro(++sequence);
+ await authorizeSupply(ctx.db, account.numero_suministro);
  async function register(){await page.locator('#show-register').click();await fillRegister();await page.locator('#btn-register').click();}
- async function fillRegister(){for(const [id,value]of Object.entries({'reg-correo':account.correo,'reg-suministro':account.numero_suministro,'reg-pass':account.password,'reg-pass2':account.password}))await page.locator('#'+id).fill(value);}
+ async function fillRegister(){for(const [id,value]of Object.entries({'reg-correo':account.correo,'reg-suministro':account.numero_suministro,...(!legacy&&{'reg-dni':account.dni}),'reg-pass':account.password,'reg-pass2':account.password}))await page.locator('#'+id).fill(value);}
  const pending=()=>page.evaluate(()=>JSON.parse(sessionStorage.getItem('hm_email_pending')));
  const check=()=>page.locator('#btn-check-email').click();
  return {page,context,account,calls,register,fillRegister,pending,check,offline:v=>{offline=v;},oldBackend:()=>{oldBackend=true;},mixedBackend:()=>{mixedBackend=true;},drop:p=>{drop=p;},dropBefore:p=>{dropBefore=p;}};
@@ -80,7 +82,7 @@ async function deliver(id){
 }
 async function waitPending(f){await f.page.waitForFunction(()=>!document.getElementById('verify-email-form').hidden && JSON.parse(sessionStorage.getItem('hm_email_pending'))?.aceptada===true);return f.pending();}
 
-test('APK v1.0.0 recibe actualización legible sin crear solicitud; login anterior permanece',async t=>{
+test('APK v1.0.0 recibe actualización y el login sin DNI falla cerrado',async t=>{
  const f=await fixture(t,{legacy:true});const before=(await ctx.db.query('SELECT count(*)::int AS n FROM registros_correo_pendientes')).rows[0].n;
  await f.register();await f.page.waitForFunction(()=>document.getElementById('reg-error').textContent.includes('Actualiza Hidro-Mejora'));
  assert.equal(f.calls.find(c=>c.path==='/api/auth/register').status,426);
@@ -89,8 +91,8 @@ test('APK v1.0.0 recibe actualización legible sin crear solicitud; login anteri
  await ctx.drain();await ctx.request('verify-email',ctx.verificar(p.registro_id,ctx.codigo(account.correo)),201);
  await ctx.db.query('UPDATE usuarios SET correo_verificado_en=NULL WHERE correo=$1',[account.correo]);
  await f.page.goto(origin);await f.page.locator('#suministro').fill(account.numero_suministro);await f.page.locator('#password').fill(account.password);await f.page.locator('#btn-login').click();
- await f.page.waitForFunction(()=>document.getElementById('view-dashboard').classList.contains('active'));
- assert.ok(f.calls.some(c=>c.path==='/api/auth/login'&&c.status===200));
+ await f.page.waitForFunction(()=>document.getElementById('form-error').classList.contains('show'));
+ assert.ok(f.calls.some(c=>c.path==='/api/auth/login'&&c.status===401));
 });
 
 test('Cliente nuevo ante backend anterior: no envía credenciales ni crea cuenta sin OTP',async t=>{
@@ -113,7 +115,7 @@ test('Reintento concurrente con UUID estable no duplica evento ni altera contras
  assert.equal(rs[0].data.registro_id,body.solicitud_id);assert.equal(rs[1].data.registro_id,body.solicitud_id);
  const state=async()=>(await ctx.db.query('SELECT to_jsonb(p) AS p FROM registros_correo_pendientes p WHERE id=$1',[body.solicitud_id])).rows[0];
  const before=await state();
- await ctx.request('register',{...body,password:'DifferentFixture123'},409);
+ await ctx.request('register',{...body,password:'DifferentFixture123',password_confirmacion:'DifferentFixture123'},409);
  await ctx.request('register',{...body,correo:'different@example.invalid'},409);
  assert.deepEqual(await state(),before);
  assert.equal((await ctx.db.query('SELECT count(*)::int AS n FROM registros_correo_envios WHERE registro_id=$1',[body.solicitud_id])).rows[0].n,1);
@@ -220,15 +222,13 @@ test('Respuesta de servidor anterior sin token conserva login normal; estado pú
  assert.equal(await f.pending(),null);
 });
 
-test('Cliente publicado v1.1.1 acepta respuesta ampliada y conserva verificación seguida de login',async t=>{
- const f=await fixture(t,{legacy:'v1.1.1'});await f.register();const p=await waitPending(f);
- await deliver(p.id);await f.check();await f.page.waitForFunction(()=>!document.getElementById('btn-verify-email').disabled);
- await f.page.locator('#verify-code').fill(ctx.codigo(f.account.correo));await f.page.locator('#btn-verify-email').click();
- await f.page.waitForFunction(()=>!document.getElementById('login-form').hidden);
- assert.equal(await f.page.locator('#suministro').inputValue(),f.account.numero_suministro);
- await f.page.locator('#password').fill(f.account.password);await f.page.locator('#btn-login').click();
- await f.page.waitForFunction(()=>document.getElementById('view-dashboard').classList.contains('active'));
- assert.ok(f.calls.some(c=>c.path==='/api/auth/login'&&c.status===200));
+test('Cliente publicado v1.1.1 recibe el rechazo de alta sin DNI y no crea pendientes',async t=>{
+ const f=await fixture(t,{legacy:'v1.1.1'});
+ const before=(await ctx.db.query('SELECT count(*)::int n FROM registros_correo_pendientes')).rows[0].n;
+ await f.register();
+ await f.page.waitForFunction(()=>document.getElementById('reg-error').textContent.includes('DNI del titular'));
+ assert.ok(f.calls.some(call=>call.path==='/api/auth/otp/register'&&call.status===400));
+ assert.equal((await ctx.db.query('SELECT count(*)::int n FROM registros_correo_pendientes')).rows[0].n,before);
 });
 
 test('2FA: perfil/QR, activación, login con segundo factor, recuperación y desactivación',async t=>{
@@ -255,7 +255,7 @@ test('2FA: perfil/QR, activación, login con segundo factor, recuperación y des
  await page.locator('#two-factor-close').click();await page.evaluate(()=>document.getElementById('btn-logout').click());
  await page.waitForFunction(()=>!document.getElementById('login-form').hidden);
  assert.equal(await page.locator('#two-factor-codes-list').textContent(),'');
- await page.locator('#suministro').fill(f.account.numero_suministro);await page.locator('#password').fill(f.account.password);await page.locator('#btn-login').click();
+ await page.locator('#suministro').fill(f.account.numero_suministro);await page.locator('#login-dni').fill(f.account.dni);await page.locator('#password').fill(f.account.password);await page.locator('#btn-login').click();
  await page.locator('#two-factor-login').waitFor({state:'visible'});
  assert.equal(await page.evaluate(()=>document.getElementById('view-dashboard').classList.contains('active')),false);
  assert.equal(await page.locator('#password').inputValue(),'');
@@ -285,10 +285,10 @@ test('Admin 2FA: cuenta propia, segundo factor antes de permisos y logout sin se
  await page.locator('#two-factor-open').click();await page.locator('#two-factor-password').fill(f.account.password);await page.locator('#two-factor-setup').click();await page.locator('#two-factor-qr').waitFor({state:'visible'});
  const m=(await ctx.db.query('SELECT m.* FROM usuario_2fa m JOIN usuarios u USING(id_usuario) WHERE correo=$1',[f.account.correo])).rows[0];
  const secret=require('../../Backend/totp-crypto').crearCifradoTotp(process.env).decrypt(m.pendiente_secreto,m.id_usuario),OTPAuth=require('../../Backend/node_modules/otpauth');
- await page.locator('#two-factor-confirm-code').fill(new OTPAuth.TOTP({secret:OTPAuth.Secret.fromBase32(secret)}).generate());await page.locator('#two-factor-confirm button').click();
+ await page.locator('#two-factor-confirm-code').fill(new OTPAuth.TOTP({secret:OTPAuth.Secret.fromBase32(secret)}).generate());await page.locator('#two-factor-activate').click();
  await page.locator('#two-factor-codes').waitFor({state:'visible'});const codes=(await page.locator('#two-factor-codes-list').textContent()).trim().split('\n');assert.equal(codes.length,10);
  const storage=await page.evaluate(()=>JSON.stringify({local:{...localStorage},session:{...sessionStorage}}));for(const s of [secret,f.account.password,...codes])assert.ok(!storage.includes(s));
- await page.locator('#two-factor-close').click();await page.locator('#admin-logout').click();assert.equal(await page.locator('#two-factor-codes-list').textContent(),'');
+ await page.locator('#two-factor-close').click();await page.locator('#admin-discard-changes').click();await page.locator('#admin-logout').click();assert.equal(await page.locator('#two-factor-codes-list').textContent(),'');
  const adminCalls=f.calls.filter(c=>c.path.startsWith('/api/admin/')).length;
  await login();await page.locator('#two-factor-login').waitFor({state:'visible'});
  assert.equal(await page.evaluate(()=>document.getElementById('admin-panel').hidden),true);

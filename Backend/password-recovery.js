@@ -1,13 +1,14 @@
 "use strict";
 const crypto = require("node:crypto");
 const C = require("./password-recovery-crypto");
+const { isSupply, isDni, isEmail, normalizeEmail } = require("./supply-ownership");
 const uuid = (v) =>
   typeof v === "string" &&
   /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(v);
 const generic = {
   estado: "ok",
   mensaje:
-    "Si el correo corresponde a una cuenta habilitada y verificada, recibirás instrucciones. Revisa también spam.",
+    "Si los datos corresponden a una cuenta habilitada y verificada, recibirás instrucciones en el correo registrado. Revisa también spam.",
   espera_segundos: 60,
 };
 const invalid = () => ({
@@ -78,6 +79,7 @@ function eligible(u) {
 }
 function createPasswordRecovery({
   pool,
+  ownership = null,
   hashPassword,
   verifyPassword,
   verifyFactor,
@@ -142,23 +144,32 @@ function createPasswordRecovery({
               "La recuperación no está disponible temporalmente. Contacta por los canales de atención.",
           },
         };
-      const email =
-        typeof body.correo === "string" ? body.correo.trim().toLowerCase() : "";
-      if (
-        !uuid(body.solicitud_id) ||
-        email.length > 120 ||
-        !/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(email)
-      )
+      const admin = ownership && body.tipo === "admin";
+      const bySupply = ownership && !admin;
+      const suppliedEmail = bySupply ? "" : normalizeEmail(body.correo);
+      if (!uuid(body.solicitud_id) || (bySupply
+        ? !isSupply(body.numero_suministro) || !isDni(body.dni)
+        : !isEmail(suppliedEmail))) {
         return {
           error: {
             status: 400,
-            mensaje: "Introduce un correo válido e inicia una solicitud nueva.",
+            mensaje: bySupply ? "Ingresa el suministro de 9 dígitos y el DNI de 8 dígitos."
+              : "Introduce un correo válido e inicia una solicitud nueva.",
           },
         };
-      const id = body.solicitud_id,
-        identity = C.hmac(cfg.secret, "identity", email),
-        code = crypto.randomInt(0, 100000000).toString().padStart(8, "0");
+      }
+      const id = body.solicitud_id;
+      const code = crypto.randomInt(0, 100000000).toString().padStart(8, "0");
       await transaction(pool, async (c) => {
+        let email = suppliedEmail;
+        if (bySupply) email = await ownership.verifiedContact(c, body.numero_suministro, body.dni);
+        if (admin) {
+          const result = await c.query(`SELECT 1 FROM usuarios
+            WHERE lower(trim(correo))=$1 AND rol='admin' AND activo AND correo_verificado_en IS NOT NULL`, [email]);
+          if (result.rowCount !== 1) return;
+        }
+        if (!email) return;
+        const identity = C.hmac(cfg.secret, "identity", email);
         await lock(c, identity);
         await c.query(
           "INSERT INTO recuperacion_clave_limites(identidad_hash) VALUES($1) ON CONFLICT DO NOTHING",
@@ -186,7 +197,7 @@ function createPasswordRecovery({
             new Date(budget.ahora) - new Date(budget.ultimo_envio_en) < 60000)
         )
           return;
-        // Mismo trabajo para direcciones existentes/desconocidas: elegibilidad solo en el worker.
+        // El trabajador verifica de nuevo la cuenta y su correo antes del envío.
         await c.query(
           "INSERT INTO recuperaciones_clave(id,identidad_hash,codigo_hash) VALUES($1,$2,$3)",
           [id, identity, C.hmac(cfg.secret, "code", id + ":" + code)],

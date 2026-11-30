@@ -132,7 +132,7 @@ vacío. Conservan rollback hasta validar el reemplazo y después eliminan solo l
 generada; ya no acumulan backups de recursos. Los JSON nativos los genera Capacitor:
 son salidas, no otra fuente de configuración. La única fuente es capacitor.config.js.
 
-Javadoc: seguir Backend/documentacion/java-docs/README.md; fuente Java conservada.
+El Javadoc y el modelo Java académico de esa etapa se conservan en el historial de Git.
 Gradle y dependencias se descargan/reutilizan al compilar según su wrapper/locks;
 la compilación de esta fase usó dependencias instaladas de solo lectura, sin cambiar
 Java global ni escribir en cachés globales. Luego retiró la caché local de validación.

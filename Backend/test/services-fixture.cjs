@@ -5,6 +5,9 @@ const crypto = require('node:crypto');
 const { Pool } = require('pg');
 const { descifrarMensaje } = require('../outbox-crypto');
 const recovery = require('../password-recovery-crypto');
+const { createSupplyOwnership } = require('../supply-ownership');
+const { crearCifradoTotp } = require('../totp-crypto');
+const OTPAuth = require('otpauth');
 
 async function fixture(env = process.env, args = process.argv.slice(2)) {
     const url = new URL(env.DATABASE_URL || env.NOTIFICATIONS_DATABASE_URL);
@@ -17,16 +20,28 @@ async function fixture(env = process.env, args = process.argv.slice(2)) {
     try {
         const { rows: [target] } = await db.query('SELECT current_database() AS db,current_user AS role');
         assert.equal(target.db, 'hm_micro_lab');
+        if (name === 'padron') {
+            assert.equal(target.role, 'hm_auth');
+            const owner = createSupplyOwnership(env);
+            assert.equal(owner.demo, true);
+            await db.query(`INSERT INTO padron_suministros(numero_suministro,dni_hmac,titular,distrito,zona,sintetico)
+                VALUES($1,$2,'Ana Torres','Ate','Zona sintética',true)`, [data.supply, owner.digest(data.supply, data.dni)]);
+            return true;
+        }
         if (name === 'admin') {
             assert.equal(target.role, 'hm_auth');
             assert.match(data.supply, /^8\d{8}$/);
             const salt = crypto.randomBytes(16).toString('hex');
             const hash = ['scrypt', salt, crypto.scryptSync(data.password, salt, 64).toString('hex')].join('$');
-            await db.query(`WITH admin AS (INSERT INTO usuarios(correo,clave_hash,rol,correo_verificado_en)
-                VALUES($1,$2,'admin',clock_timestamp()) RETURNING id_usuario)
-                INSERT INTO suministros(id_usuario,numero_suministro) SELECT id_usuario,$3 FROM admin`,
-                ['admin' + data.supply + '@example.invalid', hash, data.supply]);
-            return true;
+            const code = crypto.randomBytes(12).toString('hex');
+            const secret = new OTPAuth.Secret({ size: 20 });
+            const digest = crypto.createHash('sha256').update(code).digest();
+            const { rows: [admin] } = await db.query(`INSERT INTO usuarios(correo,clave_hash,rol,correo_verificado_en,codigo_admin_hash)
+                VALUES($1,$2,'admin',clock_timestamp(),$3) RETURNING id_usuario`,
+                ['admin' + data.supply + '@example.invalid', hash, digest]);
+            await db.query(`INSERT INTO usuario_2fa(id_usuario,activo,secreto,version) VALUES($1,true,$2,1)`,
+                [admin.id_usuario, crearCifradoTotp(env).encrypt(secret.base32, admin.id_usuario)]);
+            return { code, totp: new OTPAuth.TOTP({ secret }).generate() };
         }
         if (name === 'otp' || name === 'recovery') {
             assert.equal(target.role, 'hm_auth');

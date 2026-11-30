@@ -41,7 +41,7 @@ renovarse antes de una futura ventana de migración mientras haya escrituras.
 009/010 siguen sujetas a revisión por su naturaleza de laboratorio.
 
 Evidencias privadas persistentes en
-`/home/nico/.local/share/hidromejora/release-120/private/`: backup, fingerprint,
+directorio privado del operador: backup, fingerprint,
 restauración/ensayo, builds, certificado, imagen, tests y upgrade. Los archivos
 con datos productivos/secretos no se incluyen en Git ni en artefactos públicos.
 [Plan y bloqueos concretos](../LANZAMIENTO-OFICIAL-120.md).

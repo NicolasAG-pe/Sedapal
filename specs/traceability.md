@@ -123,3 +123,7 @@ NFR-DD-001: sin producto/SQL/dependencias/servicios reales. DD-01 documental est
 | Integración PR26 | Docker finales idénticos; simulación CHANGELOG con un conflicto | Resolver editorial y regenerar inventario tras integración |
 
 Decisión **BLOQUEADO para publicación** por Node22/PG18/subprocesos y configuración efectiva de despliegues sin acreditar. [Resultados, procedimiento y límites](../docs/pruebas/cierre-sdd-120.md). No se modifica constitución ni Sonar ni se publica.
+
+## SDD 009 · Titularidad
+
+[TIT-01 a TIT-07, trazabilidad y aceptación](009-titularidad-suministros/spec.md).

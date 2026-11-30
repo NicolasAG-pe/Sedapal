@@ -18,7 +18,7 @@ const requests = {
     summary: 'Resume lo esencial en una oración de 25 a 280 caracteres.'
 };
 const references = ['A', 'B', 'C'];
-const metaText = /\b(?:extractos?|fragmentos?|fuentes?|referencias?|hechos?|informacion)\s*[:(]?\s*(?:[abc](?=\s*[:).,]|\s+(?:dice|indica|explica|menciona|senala|y)\b|$)|base|detail|brief|standard|summary|simple|proporcionad[oa]s?)\b|\b(?:instrucciones internas|mensaje del sistema|formato de salida|campo evidence|json)\b/;
+const metaText = /\b(?:extractos?|fragmentos?|fuentes?|referencias?|hechos?|informacion)\s*(?:[:(]\s*)?(?:[abc](?=\s*[:).,]|\s+(?:dice|indica|explica|menciona|senala|y)\b|$)|base|detail|brief|standard|summary|simple|proporcionad[oa]s?)\b|\b(?:instrucciones internas|mensaje del sistema|formato de salida|campo evidence|json)\b/;
 const outputReasons = new Set(['HTTP_BODY', 'BODY_SIZE', 'HTTP_JSON', 'ENVELOPE', 'FINISH_LENGTH', 'FINISH_REASON',
     'MESSAGE', 'MESSAGE_CONTENT', 'CONTENT_JSON', 'SCHEMA', 'EVIDENCE', 'TEXT_LENGTH', 'CHARACTERS', 'UNSAFE_TEXT',
     'GROUNDING', 'ACCOUNT_FACTS', 'SECRET_ECHO', 'INTERNAL_REFERENCE', 'CATALOG']);

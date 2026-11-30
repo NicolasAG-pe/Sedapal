@@ -7,7 +7,7 @@ const root=path.resolve(__dirname,'../..'),pkg='pe.edu.hidromejora.app';
 const fcmRegistration=process.argv.includes('--fcm-registration');
 const serial=process.env.HIDRO_NATIVE_SERIAL || 'emulator-5582';
 const adb=process.env.HIDRO_ADB || path.join(process.env.ANDROID_HOME || path.join(os.homedir(),'Android/Sdk'),'platform-tools/adb');
-const {_android}=require(process.env.HIDRO_PLAYWRIGHT_MODULE || path.join(root,'artifacts/vercel-validation/tools/node_modules/playwright'));
+const {_android}=require(process.env.HIDRO_PLAYWRIGHT_MODULE || 'playwright');
 const jwt=require(path.join(root,'Backend/node_modules/jsonwebtoken'));
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function android(...args){
@@ -84,7 +84,7 @@ async function until(fn,label,timeout=25000){const end=Date.now()+timeout;while(
  }
  async function loginScreen(){await page.waitForFunction(()=>!document.getElementById('login-form').hidden&&document.getElementById('session-restore').hidden);}
  async function login(supply){
-  report.stage='pantalla de login';await loginScreen();report.stage='enviar login';await page.locator('#suministro').fill(supply);await page.locator('#password').fill(password);await page.locator('#btn-login').click();report.stage='dashboard tras login';await dashboard(supply);
+  report.stage='pantalla de login';await loginScreen();report.stage='enviar login';await page.locator('#suministro').fill(supply);await page.locator('#login-dni').fill(supply.slice(1));await page.locator('#password').fill(password);await page.locator('#btn-login').click();report.stage='dashboard tras login';await dashboard(supply);
   // Omitir tutorial por su control real, sin hacer persistente ningún JWT de prueba.
   await until(()=>page.evaluate(()=>!document.getElementById('hb-fab').disabled||document.body.classList.contains('tutorial-open')),'carga inicial terminada antes del tutorial y de HidroBot');
   await until(()=>page.evaluate(()=>localStorage.getItem('hm_tutorial_seen')==='1'||document.body.classList.contains('tutorial-open')),'preferencia previa o tutorial real disponible');

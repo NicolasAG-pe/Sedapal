@@ -44,6 +44,9 @@
       "scripts/test/client-packaging.test.cjs"
     ],
     "integration": [
+      "Backend/test/admin-provisioning.cjs",
+      "Backend/test/two-factor-admin.cjs",
+      "Backend/test/android-session.cjs",
       "Backend/test/conversation-production.cjs",
       "Backend/test/auth-service-postgres.cjs",
       "Backend/test/notifications-postgres.cjs",
@@ -55,7 +58,10 @@
       "Backend/test/gmail-roles-local.cjs",
       "Backend/test/pagos-sin-piloto.cjs",
       "Backend/test/two-factor.cjs",
-      "Backend/test/incident-tracking.cjs"
+      "Backend/test/incident-tracking.cjs",
+      "Backend/test/supply-ownership-postgres.cjs",
+      "Backend/test/operational-routes-postgres.cjs",
+      "Backend/test/service-runtime-postgres.cjs"
     ],
     "e2e": [
       "scripts/test/client-packaging-browser.cjs"
@@ -63,10 +69,73 @@
   },
   "entries": [
     {
+      "path": "Backend/test/admin-access-fixture.cjs",
+      "sha256": "563bebb2670afb0fe2db17fecda367975d7de4ee966334a3584efefa1693cfc4",
+      "type": "helper",
+      "group": null,
+      "nodeTest": false,
+      "requirements": [
+        "Node22",
+        "otpauth"
+      ],
+      "dependencies": [
+        "node:crypto",
+        "otpauth",
+        "../totp-crypto"
+      ],
+      "environmentNames": [],
+      "legacyNpm": [],
+      "referencedBy": [
+        "Backend/test/auth-service-postgres.cjs",
+        "Backend/test/conversation-production.cjs",
+        "Backend/test/incident-tracking-fixture.cjs",
+        "Backend/test/password-recovery.cjs",
+        "Backend/test/payment-operations.cjs",
+        "Backend/test/push.cjs",
+        "Backend/test/receipt-concurrency.cjs",
+        "Backend/test/receipt-profile-compat.cjs",
+        "Backend/test/supply-ownership-postgres.cjs",
+        "Backend/test/two-factor-admin.cjs",
+        "Backend/test/yape-pilot.cjs",
+        "scripts/test/admin-e2e.cjs",
+        "scripts/test/password-recovery-flow.cjs",
+        "scripts/test/payment-flow.cjs"
+      ],
+      "risk": "NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso"
+    },
+    {
+      "path": "Backend/test/admin-provisioning.cjs",
+      "sha256": "55bfe4a7d09c920ff49546e2d7d569cfb68db21c39701994dedbc6654fbacd98",
+      "type": "integracion",
+      "group": "integration",
+      "nodeTest": true,
+      "requirements": [
+        "Node22",
+        "otpauth",
+        "PostgreSQL sintetico/fixture"
+      ],
+      "dependencies": [
+        "node:assert/strict",
+        "node:crypto",
+        "node:fs",
+        "node:os",
+        "node:path",
+        "node:test",
+        "otpauth",
+        "./email-schema.cjs",
+        "../maintenance/admin-access.cjs",
+        "../totp-crypto"
+      ],
+      "environmentNames": [],
+      "legacyNpm": [],
+      "referencedBy": [],
+      "risk": "opt-in: crea bases hijas y modifica exclusivamente fixtures PG18"
+    },
+    {
       "path": "Backend/test/android-session.cjs",
       "sha256": "a0f0c1d13256a1724ff09e72a280f6d740988a5921775449cc697d2162afeba6",
       "type": "integracion",
-      "group": null,
+      "group": "integration",
       "nodeTest": true,
       "requirements": [
         "Node22",
@@ -86,7 +155,7 @@
         "test:android:session"
       ],
       "referencedBy": [],
-      "risk": "NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso"
+      "risk": "opt-in: crea bases hijas y modifica exclusivamente fixtures PG18"
     },
     {
       "path": "Backend/test/auth-gateway.test.cjs",
@@ -112,7 +181,7 @@
     },
     {
       "path": "Backend/test/auth-service-postgres.cjs",
-      "sha256": "56e7cde8be62958649dee801fa7170a1ed9acc50472fd656f56903334375c2be",
+      "sha256": "16f6b7732f62367877464abac5bbe6aff51344b1fa72e6ca0954b3b1ba1d24ea",
       "type": "integracion",
       "group": "integration",
       "nodeTest": true,
@@ -127,16 +196,19 @@
         "node:assert/strict",
         "node:crypto",
         "node:child_process",
+        "./child-coverage.cjs",
         "node:path",
         "node:net",
         "jsonwebtoken",
         "otpauth",
+        "./supply-ownership-fixture.cjs",
         "./email-schema.cjs",
         "../email-outbox",
         "../resend-mail",
         "../totp-crypto",
         "../services/auth/internal-transport.cjs",
-        "./gateway-fixture.cjs"
+        "./gateway-fixture.cjs",
+        "./admin-access-fixture.cjs"
       ],
       "environmentNames": [
         "PATH"
@@ -147,7 +219,7 @@
     },
     {
       "path": "Backend/test/auth-service.test.cjs",
-      "sha256": "876afa0ad57d1c3b004e609b8651d75e1f79f6373b336500e0388db691744ef3",
+      "sha256": "6d799b01627755ebda0bbe3d6ded3702c83944711c817a7076c24e5e7df6607c",
       "type": "unitaria",
       "group": "unit",
       "nodeTest": true,
@@ -161,6 +233,8 @@
         "node:crypto",
         "node:http",
         "jsonwebtoken",
+        "../supply-ownership",
+        "./supply-ownership-fixture.cjs",
         "../services/auth/server.cjs",
         "../services/auth/internal-transport.cjs"
       ],
@@ -168,6 +242,25 @@
       "legacyNpm": [],
       "referencedBy": [],
       "risk": "revisada: mocks/archivos temporales/loopback; guard de red"
+    },
+    {
+      "path": "Backend/test/child-coverage.cjs",
+      "sha256": "007d66c45279012205fd70f354358547d91632ce5e90b50704c63936d6c6bfc9",
+      "type": "integracion",
+      "group": null,
+      "nodeTest": false,
+      "requirements": [
+        "Node22"
+      ],
+      "dependencies": [],
+      "environmentNames": [],
+      "legacyNpm": [],
+      "referencedBy": [
+        "Backend/test/auth-service-postgres.cjs",
+        "Backend/test/gateway-fixture.cjs",
+        "Backend/test/notifications-postgres.cjs"
+      ],
+      "risk": "NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso"
     },
     {
       "path": "Backend/test/config.test.js",
@@ -194,7 +287,7 @@
     },
     {
       "path": "Backend/test/conversation-production.cjs",
-      "sha256": "94294aed0ba32299ef870c8a7e52c12995580886932218b819c67eda4ab588b3",
+      "sha256": "b7d65b29d27b488d831a15e5769624e78f02c4ae6de1794f5d3463a3ed7fc8d6",
       "type": "integracion",
       "group": "integration",
       "nodeTest": true,
@@ -211,7 +304,8 @@
         "./email-api.cjs",
         "../services/gateway/server.cjs",
         "../../Frontend/assets/js/hidrobot-chat-client.js",
-        "../../Frontend/assets/js/sedapal-knowledge.js"
+        "../../Frontend/assets/js/sedapal-knowledge.js",
+        "./admin-access-fixture.cjs"
       ],
       "environmentNames": [
         "AUTH_TOKEN_SECRET"
@@ -251,7 +345,7 @@
     },
     {
       "path": "Backend/test/email-api.cjs",
-      "sha256": "2bad2e3a37be0f78953a9935104a4183c4527c4456f164d2954af506c237ffbe",
+      "sha256": "45f97ed121ab0f1382ba88523cf6f2635f64470eeede042228725103ac45a9d4",
       "type": "integracion",
       "group": null,
       "nodeTest": false,
@@ -263,6 +357,7 @@
         "node:assert/strict",
         "node:crypto",
         "./email-schema.cjs",
+        "./supply-ownership-fixture.cjs",
         "../email-registration",
         "../email-outbox",
         "../resend-mail",
@@ -272,7 +367,8 @@
       "environmentNames": [
         "EMAIL_OTP_SECRET",
         "EMAIL_OUTBOX_KEY",
-        "EMAIL_REGISTRATION_ENABLED"
+        "EMAIL_REGISTRATION_ENABLED",
+        "TOTP_ENCRYPTION_KEY"
       ],
       "legacyNpm": [
         "test:email:api"
@@ -727,6 +823,7 @@
         "test:email:schema"
       ],
       "referencedBy": [
+        "Backend/test/admin-provisioning.cjs",
         "Backend/test/auth-service-postgres.cjs",
         "Backend/test/email-api.cjs",
         "Backend/test/email-cleanup-cli.cjs",
@@ -740,6 +837,7 @@
         "Backend/test/gmail-roles-local.cjs",
         "Backend/test/incident-tracking-fixture.cjs",
         "Backend/test/incident-tracking.cjs",
+        "Backend/test/operational-routes-postgres.cjs",
         "Backend/test/pagos-sin-piloto.cjs",
         "Backend/test/password-recovery-fixture.cjs",
         "Backend/test/password-recovery-schema.cjs",
@@ -753,7 +851,9 @@
         "Backend/test/quality-migrations.cjs",
         "Backend/test/receipt-profile-compat.cjs",
         "Backend/test/receipt-schema.cjs",
+        "Backend/test/service-runtime-postgres.cjs",
         "Backend/test/start-postgres.cjs",
+        "Backend/test/supply-ownership-postgres.cjs",
         "Backend/test/two-factor.cjs",
         "Backend/test/yape-pilot.cjs",
         "scripts/test/android-session-native.cjs",
@@ -766,7 +866,7 @@
     },
     {
       "path": "Backend/test/gateway-fixture.cjs",
-      "sha256": "9cd93ddae382106c19526130ff0ee3597d570ee1df61499013a1643505a76fe9",
+      "sha256": "ea3acb1d1aa4c00dd51e22e5032904ef4ba9bfd2420f3db53390a00a98ecbb2d",
       "type": "helper",
       "group": null,
       "nodeTest": false,
@@ -780,6 +880,7 @@
         "node:assert/strict",
         "node:crypto",
         "node:child_process",
+        "./child-coverage.cjs",
         "node:path",
         "node:net",
         "../notification-transport",
@@ -893,7 +994,7 @@
     },
     {
       "path": "Backend/test/incident-tracking-fixture.cjs",
-      "sha256": "d7ab24c93aaba6a05c53bb9db6ea6964dfea458cdafe51f59144f38a5a6bf370",
+      "sha256": "4e24ca7b370989976aea91352408858c055beb3869489150a1595e754fa03a34",
       "type": "helper",
       "group": null,
       "nodeTest": false,
@@ -906,6 +1007,7 @@
         "./email-api.cjs",
         "./email-schema.cjs",
         "node:crypto",
+        "./admin-access-fixture.cjs",
         "pngjs"
       ],
       "environmentNames": [
@@ -1003,7 +1105,7 @@
     },
     {
       "path": "Backend/test/notifications-postgres.cjs",
-      "sha256": "6cf35dc7f2f8e73d3be9a2ea593288cc6c35b44963bf2eea0425ef81d1e5b36e",
+      "sha256": "6258cd148a06a7465908435d5dfc30991da0ca4237d7211af5dd84c0032cab77",
       "type": "integracion",
       "group": "integration",
       "nodeTest": true,
@@ -1016,6 +1118,7 @@
         "node:assert/strict",
         "node:crypto",
         "node:child_process",
+        "./child-coverage.cjs",
         "node:path",
         "node:net",
         "./email-api.cjs",
@@ -1029,6 +1132,31 @@
         "EMAIL_OUTBOX_KEY",
         "PATH"
       ],
+      "legacyNpm": [],
+      "referencedBy": [],
+      "risk": "opt-in: crea bases hijas y modifica exclusivamente fixtures PG18"
+    },
+    {
+      "path": "Backend/test/operational-routes-postgres.cjs",
+      "sha256": "19945ae4607bc4c9e996a85bce2681008d66a21ad335dc2e4023eaef3d8a3cdc",
+      "type": "integracion",
+      "group": "integration",
+      "nodeTest": true,
+      "requirements": [
+        "Node22",
+        "express",
+        "PostgreSQL sintetico/fixture"
+      ],
+      "dependencies": [
+        "node:test",
+        "node:assert/strict",
+        "node:http",
+        "express",
+        "./email-schema.cjs",
+        "../services/auth/account-routes.cjs",
+        "../services/"
+      ],
+      "environmentNames": [],
       "legacyNpm": [],
       "referencedBy": [],
       "risk": "opt-in: crea bases hijas y modifica exclusivamente fixtures PG18"
@@ -1138,7 +1266,7 @@
     },
     {
       "path": "Backend/test/password-recovery.cjs",
-      "sha256": "5913ded76c7d9328b9cb42ba7c3cefc7200c23fd974d6c9dbacc78a52fc6bde7",
+      "sha256": "78d34b47529b0580103de971f886dc48911edd4b4837d5e6ac76780cf701efd2",
       "type": "integracion",
       "group": null,
       "nodeTest": true,
@@ -1163,6 +1291,7 @@
         "otpauth",
         "ws",
         "../../Frontend/assets/vendor/socket.io.min.js",
+        "./admin-access-fixture.cjs",
         "../totp-crypto"
       ],
       "environmentNames": [
@@ -1185,7 +1314,7 @@
     },
     {
       "path": "Backend/test/payment-operations.cjs",
-      "sha256": "f714619d5e1e95479b0991e14e8a1894bff1d67091a9b8872903b4d3da5dc312",
+      "sha256": "4019d9958ce210c0f1ac2669212c6865cf93916c39c07a1affe24087320a202e",
       "type": "integracion",
       "group": null,
       "nodeTest": true,
@@ -1204,7 +1333,8 @@
         "./email-api.cjs",
         "../payment-operations",
         "../payment-provider",
-        "./email-schema.cjs"
+        "./email-schema.cjs",
+        "./admin-access-fixture.cjs"
       ],
       "environmentNames": [
         "PAYMENTS_MANUAL_ENABLED",
@@ -1336,7 +1466,7 @@
     },
     {
       "path": "Backend/test/push.cjs",
-      "sha256": "e40951f8cec57c3489ab9e96396d3b77311775ac52a2ff3f76a508883e351d21",
+      "sha256": "4bd4332d1289dbef3696332818edbe816b7e2b049220ac1817cc1064f34cbe70",
       "type": "integracion",
       "group": null,
       "nodeTest": true,
@@ -1354,6 +1484,7 @@
         "../push-worker",
         "../push-provider",
         "../push",
+        "./admin-access-fixture.cjs",
         "node:child_process",
         "node:path",
         "jsonwebtoken",
@@ -1399,7 +1530,7 @@
     },
     {
       "path": "Backend/test/receipt-concurrency.cjs",
-      "sha256": "168c7fd6d884b6ba2270139881ba8991a7c22c7f20d73119e0aa1ce1bdc6fe2f",
+      "sha256": "6d9f6d157e2404cccb0d47b6d86eceb805657752729cb402552ab8a040800c1b",
       "type": "integracion",
       "group": "integration",
       "nodeTest": true,
@@ -1412,6 +1543,7 @@
         "node:assert/strict",
         "node:crypto",
         "./email-api.cjs",
+        "./admin-access-fixture.cjs",
         "node:child_process",
         "./Backend/server",
         "node:path"
@@ -1453,7 +1585,7 @@
     },
     {
       "path": "Backend/test/receipt-profile-compat.cjs",
-      "sha256": "25bcea26ce259b7c5fce3da87b157e178b15c375879938b10402c87c402fff15",
+      "sha256": "b136aabbd7f66f804a694502b40b47e5c79641e08127f64d51e6afbf3c72b585",
       "type": "integracion",
       "group": "integration",
       "nodeTest": true,
@@ -1469,7 +1601,8 @@
         "pg",
         "./email-schema.cjs",
         "../receipt-transactions",
-        "./email-api.cjs"
+        "./email-api.cjs",
+        "./admin-access-fixture.cjs"
       ],
       "environmentNames": [],
       "legacyNpm": [],
@@ -1523,21 +1656,50 @@
       "risk": "NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso"
     },
     {
+      "path": "Backend/test/service-runtime-postgres.cjs",
+      "sha256": "eae1a7dce3d8545cb924b9b8f36ddce1a9d903f7d74a963b5e5a47d743d13133",
+      "type": "integracion",
+      "group": "integration",
+      "nodeTest": true,
+      "requirements": [
+        "Node22",
+        "PostgreSQL sintetico/fixture"
+      ],
+      "dependencies": [
+        "node:test",
+        "node:assert/strict",
+        "node:crypto",
+        "node:http",
+        "./email-schema.cjs",
+        "../services/auth/internal-transport.cjs",
+        "../services/runtime.cjs",
+        "../services/operations/routes.cjs"
+      ],
+      "environmentNames": [],
+      "legacyNpm": [],
+      "referencedBy": [],
+      "risk": "opt-in: crea bases hijas y modifica exclusivamente fixtures PG18"
+    },
+    {
       "path": "Backend/test/services-fixture.cjs",
-      "sha256": "80b8b0e93f0c144b75043234d221ef3afe1784c4823cf8363e2c5ca6af6df32e",
+      "sha256": "9495da156199a31a1d2f047b453970016825c306037f87f3dd18ac9674c1f491",
       "type": "helper",
       "group": null,
       "nodeTest": false,
       "requirements": [
         "Node22",
-        "pg"
+        "pg",
+        "otpauth"
       ],
       "dependencies": [
         "node:assert/strict",
         "node:crypto",
         "pg",
         "../outbox-crypto",
-        "../password-recovery-crypto"
+        "../password-recovery-crypto",
+        "../supply-ownership",
+        "../totp-crypto",
+        "otpauth"
       ],
       "environmentNames": [],
       "legacyNpm": [],
@@ -1546,7 +1708,7 @@
     },
     {
       "path": "Backend/test/services-routing.test.cjs",
-      "sha256": "24bfe2539164b3393f5d088bfb315f037ce32353068eda39b4373e94063955ed",
+      "sha256": "996573a917b4eee5963e38deca7c4ad0b6638a42d9617ef864def9a897c7b74e",
       "type": "contrato",
       "group": "contract",
       "nodeTest": true,
@@ -1572,7 +1734,7 @@
     },
     {
       "path": "Backend/test/services-smoke.cjs",
-      "sha256": "ac245d9ee5dccb3eccf08f93ce55b1e1ec47cf557aa198d45122c886db9667f5",
+      "sha256": "7449caa8cf9bcac98f08fda62d499869079da78a314983832d9bb6ae2400ac84",
       "type": "integracion",
       "group": null,
       "nodeTest": false,
@@ -1585,15 +1747,24 @@
       "dependencies": [
         "node:assert/strict",
         "node:http",
+        "node:fs",
         "node:crypto",
         "node:child_process",
         "node:timers/promises",
         "pngjs",
         "ws",
         "../../Frontend/assets/vendor/socket.io.min.js",
-        "./test/services-fixture.cjs"
+        "node:module"
       ],
-      "environmentNames": [],
+      "environmentNames": [
+        "HIDRO_SMOKE_ADMIN_PORT",
+        "HIDRO_SMOKE_CONTEXT",
+        "HIDRO_SMOKE_ENV",
+        "HIDRO_SMOKE_KUBECONFIG",
+        "HIDRO_SMOKE_NAMESPACE",
+        "HIDRO_SMOKE_PROJECT",
+        "HIDRO_SMOKE_WEB_PORT"
+      ],
       "legacyNpm": [],
       "referencedBy": [],
       "risk": "NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso"
@@ -1627,7 +1798,7 @@
     },
     {
       "path": "Backend/test/start.test.cjs",
-      "sha256": "d694c7c886bc4408c32a5989247444c4fcb2812b0f4634e67904c56e9e7282d2",
+      "sha256": "658cf352ab82f8770dfe7378a93843ecf44961403d4250a3561bb26605f874b1",
       "type": "unitaria",
       "group": "unit",
       "nodeTest": true,
@@ -1650,6 +1821,65 @@
       ],
       "referencedBy": [],
       "risk": "revisada: mocks/archivos temporales/loopback; guard de red"
+    },
+    {
+      "path": "Backend/test/supply-ownership-fixture.cjs",
+      "sha256": "175748ed9dd625dad3bcd4bcda8db8889cfe66a8f65928815a208c5c369fa9fb",
+      "type": "helper",
+      "group": null,
+      "nodeTest": false,
+      "requirements": [
+        "Node22"
+      ],
+      "dependencies": [
+        "../supply-ownership",
+        "node:crypto"
+      ],
+      "environmentNames": [],
+      "legacyNpm": [],
+      "referencedBy": [
+        "Backend/test/auth-service-postgres.cjs",
+        "Backend/test/auth-service.test.cjs",
+        "Backend/test/email-api.cjs",
+        "Backend/test/supply-ownership-postgres.cjs",
+        "scripts/test/admin-e2e.cjs",
+        "scripts/test/android-otp-native.cjs",
+        "scripts/test/android-transition.cjs",
+        "scripts/test/client-checks.cjs",
+        "scripts/test/password-recovery-flow.cjs"
+      ],
+      "risk": "NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso"
+    },
+    {
+      "path": "Backend/test/supply-ownership-postgres.cjs",
+      "sha256": "f85775d83593246b873f1ba0dc13437a821437f328f076a52ebb13497d1300a0",
+      "type": "integracion",
+      "group": "integration",
+      "nodeTest": true,
+      "requirements": [
+        "Node22",
+        "jsonwebtoken",
+        "PostgreSQL sintetico/fixture"
+      ],
+      "dependencies": [
+        "node:assert/strict",
+        "node:crypto",
+        "node:http",
+        "node:test",
+        "jsonwebtoken",
+        "./admin-access-fixture.cjs",
+        "./email-schema.cjs",
+        "./supply-ownership-fixture.cjs",
+        "../email-outbox",
+        "../password-recovery-worker",
+        "../supply-ownership",
+        "../server",
+        "../services/auth/server.cjs"
+      ],
+      "environmentNames": [],
+      "legacyNpm": [],
+      "referencedBy": [],
+      "risk": "opt-in: crea bases hijas y modifica exclusivamente fixtures PG18"
     },
     {
       "path": "Backend/test/totp-crypto.test.js",
@@ -1703,32 +1933,24 @@
     },
     {
       "path": "Backend/test/two-factor-admin.cjs",
-      "sha256": "074058bc0ef911fd40b698589b1c177da8811fe5e2fb33c47dbd287d483bc0ad",
+      "sha256": "8a4eb4889b539b5982aa2507f42f28429c0097eb96a8d58dede85fd37a85d7d9",
       "type": "integracion",
-      "group": null,
+      "group": "integration",
       "nodeTest": true,
       "requirements": [
         "Node22",
-        "otpauth",
         "PostgreSQL sintetico/fixture"
       ],
       "dependencies": [
-        "node:test",
         "node:assert/strict",
-        "node:crypto",
-        "otpauth",
+        "node:test",
         "./email-api.cjs",
-        "../totp-crypto",
-        "../../scripts/check-auth-candidate.cjs"
+        "./admin-access-fixture.cjs"
       ],
-      "environmentNames": [
-        "TOTP_ADMIN_ENROLLMENT_ENABLED",
-        "TOTP_ENCRYPTION_KEY",
-        "TOTP_ENROLLMENT_ENABLED"
-      ],
+      "environmentNames": [],
       "legacyNpm": [],
       "referencedBy": [],
-      "risk": "NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso"
+      "risk": "opt-in: crea bases hijas y modifica exclusivamente fixtures PG18"
     },
     {
       "path": "Backend/test/two-factor-audit.cjs",
@@ -1799,7 +2021,7 @@
     },
     {
       "path": "Backend/test/yape-pilot.cjs",
-      "sha256": "658d3cf5cf39e64e5e0823df3a0b92f00b8bee2ea1f2963330558ef95e3ae755",
+      "sha256": "a25c6fb0dca0067a0210e1419826eb6f931314e2de2ac0972caf8569c7ed9635",
       "type": "integracion",
       "group": null,
       "nodeTest": true,
@@ -1818,7 +2040,8 @@
         "./email-api.cjs",
         "../payment-operations",
         "../yape-pilot",
-        "./email-schema.cjs"
+        "./email-schema.cjs",
+        "./admin-access-fixture.cjs"
       ],
       "environmentNames": [
         "YAPE_PILOT_CONFIG_FILE",
@@ -1853,13 +2076,15 @@
     },
     {
       "path": "scripts/test/admin-e2e.cjs",
-      "sha256": "66fc2b0203e3e55ce0284d5bc8619e495308e3ed8f460a528f39707feff5d68a",
+      "sha256": "f97b393224a27976cffabd6e9a4167f242d0d9ddf8474ace756d1b514d81595e",
       "type": "E2E/navegador",
       "group": null,
       "nodeTest": false,
       "requirements": [
         "Node22",
-        "PostgreSQL sintetico/fixture"
+        "playwright",
+        "PostgreSQL sintetico/fixture",
+        "Playwright/Chromium externo al lockfile"
       ],
       "dependencies": [
         "node:assert/strict",
@@ -1868,16 +2093,19 @@
         "node:os",
         "node:http",
         "node:crypto",
+        "../../Backend/test/supply-ownership-fixture.cjs",
         "node:child_process",
         "node:module",
+        "../../Backend/test/admin-access-fixture.cjs",
+        "playwright",
         "./visual-checks.cjs",
-        "../../Backend/totp-crypto",
         "./client-checks.cjs"
       ],
       "environmentNames": [
+        "HIDRO_BROWSER_COVERAGE_DIR",
+        "HIDRO_E2E_ACCESO",
         "HIDRO_EMAIL_TEST_DB_PORT",
         "HIDRO_TEST_CHROME",
-        "HIDRO_TEST_COMPOSE_SMOKE",
         "HIDRO_TEST_DB_PORT",
         "HIDRO_TEST_DOUBLE_SUBMIT",
         "HIDRO_TEST_REPORT_DIR"
@@ -1962,7 +2190,7 @@
     },
     {
       "path": "scripts/test/android-otp-native.cjs",
-      "sha256": "09b3bbbd285c4f3ff9d44dbb55d49bcfbb4cdb0743fd70adb4adca6623932f44",
+      "sha256": "535ceb06dbb8bf1b3112d8eccae070fe1701d4eb03cca5e77a712b1adf3614d0",
       "type": "Android/dispositivo",
       "group": null,
       "nodeTest": false,
@@ -1972,6 +2200,7 @@
       ],
       "dependencies": [
         "node:assert/strict",
+        "../../Backend/test/supply-ownership-fixture.cjs",
         "../../Backend/outbox-crypto"
       ],
       "environmentNames": [
@@ -1985,7 +2214,7 @@
     },
     {
       "path": "scripts/test/android-password-recovery-native.cjs",
-      "sha256": "4a4fcf720e18451bb598f670480a19087d106787475ac6e3ce3950fccf00df24",
+      "sha256": "5b7fb542537280b828a557a09c469b1e2d33c53a46746bb340a5bebef8f416ff",
       "type": "Android/dispositivo",
       "group": null,
       "nodeTest": false,
@@ -2104,7 +2333,7 @@
     },
     {
       "path": "scripts/test/android-session-native.cjs",
-      "sha256": "802130ac1e20ba81b3b1e8ffb83632969722edceff33cf0bbfe4c996fd26c7d7",
+      "sha256": "7aefd92332ab7ede75cfeb7c51e496d6da67ef7e96f9f11ac5cba429772df816",
       "type": "Android/dispositivo",
       "group": null,
       "nodeTest": false,
@@ -2170,7 +2399,7 @@
     },
     {
       "path": "scripts/test/android-transition.cjs",
-      "sha256": "d4057500772ce7f7d018059bee4750e4c635728543d44b366c9e08ff2fbe0226",
+      "sha256": "9b4af02b5808fd49f2fcd871446df636f369eba1bdb0900dbedfaa6d0cffd6fb",
       "type": "E2E/navegador",
       "group": null,
       "nodeTest": true,
@@ -2191,6 +2420,7 @@
         "node:child_process",
         "../build-web",
         "../../Backend/test/email-api.cjs",
+        "../../Backend/test/supply-ownership-fixture.cjs",
         "../../Backend/email-outbox",
         "../../Backend/outbox-crypto",
         "../../Backend/totp-crypto",
@@ -2199,6 +2429,7 @@
       "environmentNames": [
         "EMAIL_OUTBOX_KEY",
         "HIDRO_2FA_SCREENSHOT",
+        "HIDRO_CHROMIUM_EXECUTABLE",
         "HIDRO_PLAYWRIGHT_MODULE",
         "TOTP_ADMIN_ENROLLMENT_ENABLED",
         "TOTP_ENCRYPTION_KEY",
@@ -2213,7 +2444,7 @@
     },
     {
       "path": "scripts/test/android-two-factor-native.cjs",
-      "sha256": "4a76c317af6719b33edfef43f1d4b74012465ccfb94efb8829cce298f3ca0d85",
+      "sha256": "755c736e9c54efd487447cc14645a9287a5bcd3fb42694ccaef8bf0e28214ca7",
       "type": "Android/dispositivo",
       "group": null,
       "nodeTest": false,
@@ -2237,7 +2468,7 @@
     },
     {
       "path": "scripts/test/android-upgrade.test.cjs",
-      "sha256": "1fdab820618af0538577a0bce47b6d63054f4e8fb8b3192a6538c307b3b9cf30",
+      "sha256": "bdf4f2e67e2920d89b96dc0ee04a481ba2cf57f98723d2e643778462204c97ea",
       "type": "contrato",
       "group": "contract",
       "nodeTest": true,
@@ -2318,6 +2549,33 @@
       "risk": "NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso"
     },
     {
+      "path": "scripts/test/browser-coverage.cjs",
+      "sha256": "2b7a4524110960749501b50f77fb0e628ac70bbbd876a258c2619236da18ae7a",
+      "type": "E2E/navegador",
+      "group": null,
+      "nodeTest": false,
+      "requirements": [
+        "Node22",
+        "v8-to-istanbul",
+        "istanbul-lib-coverage",
+        "istanbul-lib-report",
+        "istanbul-reports"
+      ],
+      "dependencies": [
+        "node:fs",
+        "node:path",
+        "node:crypto",
+        "v8-to-istanbul",
+        "istanbul-lib-coverage",
+        "istanbul-lib-report",
+        "istanbul-reports"
+      ],
+      "environmentNames": [],
+      "legacyNpm": [],
+      "referencedBy": [],
+      "risk": "NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso"
+    },
+    {
       "path": "scripts/test/chatbot-ui-checks.cjs",
       "sha256": "79d8882d493c4e11ec13bbefafb8773e1d86f9ee93f3b3e90c00a0bb58d31c42",
       "type": "helper",
@@ -2339,7 +2597,7 @@
     },
     {
       "path": "scripts/test/client-checks.cjs",
-      "sha256": "7967704d06cb09864562fa97740b90741f6f1d025a0a674a8fbb411e2f4bf8fb",
+      "sha256": "454a21682f7d4ffdc896dbf7054b6addaca17f02fb385e3a3a6d6e833ecaa247",
       "type": "helper",
       "group": null,
       "nodeTest": false,
@@ -2350,6 +2608,7 @@
         "node:assert/strict",
         "node:fs",
         "node:path",
+        "../../Backend/test/supply-ownership-fixture.cjs",
         "./visual-checks.cjs",
         "./chatbot-ui-checks.cjs"
       ],
@@ -2698,7 +2957,7 @@
     },
     {
       "path": "scripts/test/incident-tracking-flow.cjs",
-      "sha256": "38c9429791ee9842e8edec376bc636d27ec0f222ac2a12ea40857999cf660782",
+      "sha256": "a2bce376a56e29e14c5d1ba7a1aef19b0042793710020d77b08c0f002f77790a",
       "type": "E2E/navegador",
       "group": null,
       "nodeTest": true,
@@ -2717,6 +2976,7 @@
         "./close-native-fixture.cjs"
       ],
       "environmentNames": [
+        "HIDRO_CHROMIUM_EXECUTABLE",
         "HIDRO_PLAYWRIGHT_MODULE",
         "HIDRO_TEST_ARTIFACT_DIR",
         "HM_INCIDENT_BEFORE"
@@ -2764,15 +3024,14 @@
     },
     {
       "path": "scripts/test/password-recovery-flow.cjs",
-      "sha256": "97baac03cedb81377b2ce7dbf840bfcb30462e1c313b25226eead2447ecfd0b8",
+      "sha256": "af70125981f1c900cf82d9b85bfa517d105605c791304631caa772439b61158f",
       "type": "E2E/navegador",
       "group": null,
       "nodeTest": true,
       "requirements": [
         "Node22",
         "PostgreSQL sintetico/fixture",
-        "Playwright/Chromium externo al lockfile",
-        "dependencias Backend instaladas (rutas literales)"
+        "Playwright/Chromium externo al lockfile"
       ],
       "dependencies": [
         "node:test",
@@ -2780,15 +3039,17 @@
         "node:fs",
         "node:path",
         "node:http",
-        "../../artifacts/vercel-validation/tools/node_modules/playwright",
+        "../../Backend/test/supply-ownership-fixture.cjs",
         "../../Backend/test/email-api.cjs",
         "../../Backend/test/password-recovery-fixture.cjs",
         "../build-web",
-        "../../Backend/totp-crypto",
-        "../../Backend/node_modules/otpauth",
+        "../../Backend/test/admin-access-fixture.cjs",
         "./close-native-fixture.cjs"
       ],
-      "environmentNames": [],
+      "environmentNames": [
+        "HIDRO_CHROMIUM_EXECUTABLE",
+        "HIDRO_PLAYWRIGHT_MODULE"
+      ],
       "legacyNpm": [
         "test:password-recovery:e2e"
       ],
@@ -2831,7 +3092,7 @@
     },
     {
       "path": "scripts/test/payment-flow.cjs",
-      "sha256": "38c9d2f5d3ecb08ec651e18831178df6bb48a5f07bd94b8696146d8152f80bc2",
+      "sha256": "b74c29e0ac7b22d1fe58b7c57811c6dae456e89aa2fbf33cf63410ffc54fb2f4",
       "type": "E2E/navegador",
       "group": null,
       "nodeTest": true,
@@ -2850,9 +3111,11 @@
         "../build-web",
         "../../Backend/test/email-api.cjs",
         "../../Backend/node_modules/pngjs",
-        "../../Backend/test/email-schema.cjs"
+        "../../Backend/test/email-schema.cjs",
+        "../../Backend/test/admin-access-fixture.cjs"
       ],
       "environmentNames": [
+        "HIDRO_CHROMIUM_EXECUTABLE",
         "HIDRO_PLAYWRIGHT_MODULE",
         "HIDRO_TEST_ARTIFACT_DIR",
         "HIDRO_TEST_SIN_PILOTO",
@@ -2998,7 +3261,7 @@
     },
     {
       "path": "scripts/test/profile-navigation.test.cjs",
-      "sha256": "cc8ac63c14329e878a42044edbfc0af145cd02cb8427239272ea5fec19ef90fc",
+      "sha256": "34e7c9fa99c9d735533dcaede642d1fa89947f0ed5b73d23aa4445a950e99125",
       "type": "E2E/navegador",
       "group": null,
       "nodeTest": true,
@@ -3014,6 +3277,7 @@
         "../build-web"
       ],
       "environmentNames": [
+        "HIDRO_CHROMIUM_EXECUTABLE",
         "HIDRO_PLAYWRIGHT_MODULE"
       ],
       "legacyNpm": [],
@@ -3069,7 +3333,7 @@
     },
     {
       "path": "scripts/test/push-flow.cjs",
-      "sha256": "23567764aa4062bc93bf32df20c84fd32316c908d058ecd8382c577f0743bf0e",
+      "sha256": "3ce66c586012ed0c831f24994416087e41ee862dafecb15351f3261517a5ca01",
       "type": "E2E/navegador",
       "group": null,
       "nodeTest": true,
@@ -3085,13 +3349,15 @@
         "node:path",
         "node:http",
         "node:crypto",
-        "../../artifacts/vercel-validation/tools/node_modules/playwright",
         "../build-web",
         "../../Backend/test/email-api.cjs",
         "../../Backend/test/push-fixture.cjs",
         "./close-native-fixture.cjs"
       ],
-      "environmentNames": [],
+      "environmentNames": [
+        "HIDRO_CHROMIUM_EXECUTABLE",
+        "HIDRO_PLAYWRIGHT_MODULE"
+      ],
       "legacyNpm": [
         "test:push:e2e"
       ],
@@ -3444,6 +3710,31 @@
   ],
   "noDirectLegacyNpm": [
     {
+      "path": "Backend/test/admin-access-fixture.cjs",
+      "referencedBy": [
+        "Backend/test/auth-service-postgres.cjs",
+        "Backend/test/conversation-production.cjs",
+        "Backend/test/incident-tracking-fixture.cjs",
+        "Backend/test/password-recovery.cjs",
+        "Backend/test/payment-operations.cjs",
+        "Backend/test/push.cjs",
+        "Backend/test/receipt-concurrency.cjs",
+        "Backend/test/receipt-profile-compat.cjs",
+        "Backend/test/supply-ownership-postgres.cjs",
+        "Backend/test/two-factor-admin.cjs",
+        "Backend/test/yape-pilot.cjs",
+        "scripts/test/admin-e2e.cjs",
+        "scripts/test/password-recovery-flow.cjs",
+        "scripts/test/payment-flow.cjs"
+      ],
+      "managedGroup": null
+    },
+    {
+      "path": "Backend/test/admin-provisioning.cjs",
+      "referencedBy": [],
+      "managedGroup": "integration"
+    },
+    {
       "path": "Backend/test/auth-gateway.test.cjs",
       "referencedBy": [],
       "managedGroup": "unit"
@@ -3457,6 +3748,15 @@
       "path": "Backend/test/auth-service.test.cjs",
       "referencedBy": [],
       "managedGroup": "unit"
+    },
+    {
+      "path": "Backend/test/child-coverage.cjs",
+      "referencedBy": [
+        "Backend/test/auth-service-postgres.cjs",
+        "Backend/test/gateway-fixture.cjs",
+        "Backend/test/notifications-postgres.cjs"
+      ],
+      "managedGroup": null
     },
     {
       "path": "Backend/test/conversation-production.cjs",
@@ -3535,6 +3835,11 @@
       "managedGroup": "integration"
     },
     {
+      "path": "Backend/test/operational-routes-postgres.cjs",
+      "referencedBy": [],
+      "managedGroup": "integration"
+    },
+    {
       "path": "Backend/test/pagos-sin-piloto.cjs",
       "referencedBy": [],
       "managedGroup": "integration"
@@ -3581,6 +3886,11 @@
       "managedGroup": null
     },
     {
+      "path": "Backend/test/service-runtime-postgres.cjs",
+      "referencedBy": [],
+      "managedGroup": "integration"
+    },
+    {
       "path": "Backend/test/services-fixture.cjs",
       "referencedBy": [],
       "managedGroup": null
@@ -3601,6 +3911,26 @@
       "managedGroup": null
     },
     {
+      "path": "Backend/test/supply-ownership-fixture.cjs",
+      "referencedBy": [
+        "Backend/test/auth-service-postgres.cjs",
+        "Backend/test/auth-service.test.cjs",
+        "Backend/test/email-api.cjs",
+        "Backend/test/supply-ownership-postgres.cjs",
+        "scripts/test/admin-e2e.cjs",
+        "scripts/test/android-otp-native.cjs",
+        "scripts/test/android-transition.cjs",
+        "scripts/test/client-checks.cjs",
+        "scripts/test/password-recovery-flow.cjs"
+      ],
+      "managedGroup": null
+    },
+    {
+      "path": "Backend/test/supply-ownership-postgres.cjs",
+      "referencedBy": [],
+      "managedGroup": "integration"
+    },
+    {
       "path": "Backend/test/totp-crypto.test.js",
       "referencedBy": [],
       "managedGroup": "unit"
@@ -3613,7 +3943,7 @@
     {
       "path": "Backend/test/two-factor-admin.cjs",
       "referencedBy": [],
-      "managedGroup": null
+      "managedGroup": "integration"
     },
     {
       "path": "Backend/test/two-factor-audit.cjs",
@@ -3700,6 +4030,11 @@
     },
     {
       "path": "scripts/test/backend-history23.cjs",
+      "referencedBy": [],
+      "managedGroup": null
+    },
+    {
+      "path": "scripts/test/browser-coverage.cjs",
       "referencedBy": [],
       "managedGroup": null
     },

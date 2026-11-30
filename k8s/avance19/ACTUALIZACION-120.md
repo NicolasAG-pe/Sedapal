@@ -43,9 +43,9 @@ publicar sus contraseñas. Este perfil web no habilita recepción FCM nativa.
 Desde cualquier directorio de esta laptop:
 
 ```bash
-bash /home/nico/.local/share/hidromejora/k8s-120/worktree/k8s/avance19/control-120.sh status
-bash /home/nico/.local/share/hidromejora/k8s-120/worktree/k8s/avance19/control-120.sh stop
-bash /home/nico/.local/share/hidromejora/k8s-120/worktree/k8s/avance19/control-120.sh start
+bash k8s/avance19/control-120.sh status
+bash k8s/avance19/control-120.sh stop
+bash k8s/avance19/control-120.sh start
 ```
 
 No se reaplicó el overlay completo ni su ConfigMap de inicialización: se
@@ -59,10 +59,10 @@ necesitan el clúster encendido):
 
 ```bash
 # Reutilizar las herramientas ya instaladas; no ejecutar npm ci ni descargar navegadores.
-NODE_PATH=/home/nico/.local/share/hidromejora/release-120/worktree/Backend/node_modules \
+NODE_PATH="$PWD/Backend/node_modules" \
   node k8s/avance19/verify-120.cjs
-HIDRO_PLAYWRIGHT_MODULE=/home/nico/Escritorio/Uni/Cursos/Software/Sedapal/artifacts/vercel-validation/tools/node_modules/playwright \
-PLAYWRIGHT_BROWSERS_PATH=/home/nico/Escritorio/Uni/Cursos/Software/Sedapal/artifacts/vercel-validation/browsers \
+HIDRO_PLAYWRIGHT_MODULE="$PWD/node_modules/playwright" \
+PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-$HOME/.cache/ms-playwright}" \
   node k8s/avance19/browser-120.cjs
 ```
 

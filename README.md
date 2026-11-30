@@ -1,4 +1,4 @@
-# Hidro-Mejora 1.2.0
+# Hidro-Mejora 1.3.0
 
 Hidro-Mejora es un proyecto académico independiente de la Universidad Norbert Wiener orientado a la gestión de servicios de agua. Busca facilitar la consulta de información y la atención de operaciones e incidencias mediante una aplicación para usuarios y un panel administrativo. No tiene vínculo oficial con SEDAPAL ni es una pasarela bancaria.
 
@@ -15,7 +15,7 @@ La disponibilidad y las pruebas de cada capacidad dependen del entorno y la conf
 - **Panel administrativo web:** interfaz independiente para la gestión administrativa.
 - **Backend/API y PostgreSQL:** API compartida, servicios de dominio y almacenamiento de datos.
 
-La presentación de feria se centra en Android y el panel administrativo web. El cliente web del repositorio se utiliza para desarrollo y pruebas.
+La presentación de demostración se centra en Android y el panel administrativo web. El cliente web del repositorio se utiliza para desarrollo y pruebas.
 
 ## Arquitectura y tecnologías
 
@@ -57,8 +57,12 @@ La integración PostgreSQL y las pruebas E2E requieren recursos aislados y activ
 
 ## Estado actual y limitaciones
 
-- Android declara **1.2.0 / versionCode 6**; los manifiestos npm raíz y Backend declaran **1.0.0**. Consulta el [historial](CHANGELOG.md) y las [reglas de release Android](docs/ANDROID-RELEASE.md).
+- La candidata local declara **1.3.0** en Android, npm y las interfaces. Android usa **versionCode 11**. Consulta el [historial](CHANGELOG.md) y las [reglas de release Android](docs/ANDROID-RELEASE.md).
 - Los pagos son demostrativos y no realizan cargos bancarios.
 - OTP/outbox, 2FA, recuperación de clave y push requieren configuración y habilitación específicas; su presencia en el código no implica que estén activos en Docker o producción.
 - La documentación no certifica una nueva APK publicada ni el estado actual de los despliegues en Render, Vercel o Neon.
 - La [ejecución CI documentada](https://github.com/NicolasAG-pe/Sedapal/actions/runs/43121800154) corresponde al commit integrado indicado en [CI](docs/CI.md); no valida por sí sola producción.
+
+### Exposición final de Software I
+
+[Ubuntu Server limpio, Docker Compose y Kubernetes](docs/UBUNTU.md) · [Contrato de titularidad](docs/TITULARIDAD.md) · [Estabilización y evidencia](docs/ESTABILIZACION.md).

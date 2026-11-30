@@ -2,14 +2,17 @@
 
 Generado por `node scripts/test-catalog.cjs --write`. Clasificación revisada para listas explícitas; señales estáticas fuera de ellas no acreditan ejecución.
 
-122 archivos (incluye helpers). Duplicados exactos: 0. Sin entrada npm histórica directa: 70. Ver JSON para imports, variables, referencias y scripts. Los hashes detectan deriva de contenido.
+130 archivos (incluye helpers). Duplicados exactos: 0. Sin entrada npm histórica directa: 78. Ver JSON para imports, variables, referencias y scripts. Los hashes detectan deriva de contenido.
 
 | Archivo | Tipo | Grupo nuevo | Requisitos | Riesgo |
 |---|---|---|---|---|
-| `Backend/test/android-session.cjs` | integracion | fuera por defecto | Node22, jsonwebtoken, PostgreSQL sintetico/fixture | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
+| `Backend/test/admin-access-fixture.cjs` | helper | fuera por defecto | Node22, otpauth | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
+| `Backend/test/admin-provisioning.cjs` | integracion | integration | Node22, otpauth, PostgreSQL sintetico/fixture | opt-in: crea bases hijas y modifica exclusivamente fixtures PG18 |
+| `Backend/test/android-session.cjs` | integracion | integration | Node22, jsonwebtoken, PostgreSQL sintetico/fixture | opt-in: crea bases hijas y modifica exclusivamente fixtures PG18 |
 | `Backend/test/auth-gateway.test.cjs` | unitaria | unit | Node22, express | revisada: mocks/archivos temporales/loopback; guard de red |
 | `Backend/test/auth-service-postgres.cjs` | integracion | integration | Node22, jsonwebtoken, otpauth, PostgreSQL sintetico/fixture | opt-in: crea bases hijas y modifica exclusivamente fixtures PG18 |
 | `Backend/test/auth-service.test.cjs` | unitaria | unit | Node22, jsonwebtoken | revisada: mocks/archivos temporales/loopback; guard de red |
+| `Backend/test/child-coverage.cjs` | integracion | fuera por defecto | Node22 | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
 | `Backend/test/config.test.js` | unitaria | unit | Node22, pg | revisada: mocks/archivos temporales/loopback; guard de red |
 | `Backend/test/conversation-production.cjs` | integracion | integration | Node22, jsonwebtoken, PostgreSQL sintetico/fixture | opt-in: crea bases hijas y modifica exclusivamente fixtures PG18 |
 | `Backend/test/conversation.test.cjs` | contrato | contract | Node22, express | revisada: mocks/archivos temporales/loopback; guard de red |
@@ -40,6 +43,7 @@ Generado por `node scripts/test-catalog.cjs --write`. Clasificación revisada pa
 | `Backend/test/microservices-compose.cjs` | integracion | fuera por defecto | Node22, pg | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
 | `Backend/test/notification-transport.test.cjs` | unitaria | unit | Node22 | revisada: mocks/archivos temporales/loopback; guard de red |
 | `Backend/test/notifications-postgres.cjs` | integracion | integration | Node22, PostgreSQL sintetico/fixture | opt-in: crea bases hijas y modifica exclusivamente fixtures PG18 |
+| `Backend/test/operational-routes-postgres.cjs` | integracion | integration | Node22, express, PostgreSQL sintetico/fixture | opt-in: crea bases hijas y modifica exclusivamente fixtures PG18 |
 | `Backend/test/otp-auto-session.cjs` | integracion | fuera por defecto | Node22, jsonwebtoken, PostgreSQL sintetico/fixture | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
 | `Backend/test/pagos-sin-piloto.cjs` | integracion | integration | Node22, PostgreSQL sintetico/fixture | opt-in: crea bases hijas y modifica exclusivamente fixtures PG18 |
 | `Backend/test/password-recovery-fixture.cjs` | helper | fuera por defecto | Node22 | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
@@ -58,19 +62,22 @@ Generado por `node scripts/test-catalog.cjs --write`. Clasificación revisada pa
 | `Backend/test/receipt-profile-compat.cjs` | integracion | integration | Node22, pg, PostgreSQL sintetico/fixture | opt-in: crea bases hijas y modifica exclusivamente fixtures PG18 |
 | `Backend/test/receipt-schema.cjs` | integracion | integration | Node22, PostgreSQL sintetico/fixture | opt-in: crea bases hijas y modifica exclusivamente fixtures PG18 |
 | `Backend/test/resend-fixture.cjs` | helper | fuera por defecto | Node22 | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
-| `Backend/test/services-fixture.cjs` | helper | fuera por defecto | Node22, pg | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
+| `Backend/test/service-runtime-postgres.cjs` | integracion | integration | Node22, PostgreSQL sintetico/fixture | opt-in: crea bases hijas y modifica exclusivamente fixtures PG18 |
+| `Backend/test/services-fixture.cjs` | helper | fuera por defecto | Node22, pg, otpauth | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
 | `Backend/test/services-routing.test.cjs` | contrato | contract | Node22, express | revisada: mocks/archivos temporales/loopback; guard de red |
 | `Backend/test/services-smoke.cjs` | integracion | fuera por defecto | Node22, pngjs, ws, herramientas opt-in indicadas en fuente | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
 | `Backend/test/start-postgres.cjs` | integracion | fuera por defecto | Node22, PostgreSQL sintetico/fixture | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
 | `Backend/test/start.test.cjs` | unitaria | unit | Node22 | revisada: mocks/archivos temporales/loopback; guard de red |
+| `Backend/test/supply-ownership-fixture.cjs` | helper | fuera por defecto | Node22 | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
+| `Backend/test/supply-ownership-postgres.cjs` | integracion | integration | Node22, jsonwebtoken, PostgreSQL sintetico/fixture | opt-in: crea bases hijas y modifica exclusivamente fixtures PG18 |
 | `Backend/test/totp-crypto.test.js` | unitaria | unit | Node22 | revisada: mocks/archivos temporales/loopback; guard de red |
 | `Backend/test/totp-key-rotation.cjs` | integracion | fuera por defecto | Node22, PostgreSQL sintetico/fixture | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
-| `Backend/test/two-factor-admin.cjs` | integracion | fuera por defecto | Node22, otpauth, PostgreSQL sintetico/fixture | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
+| `Backend/test/two-factor-admin.cjs` | integracion | integration | Node22, PostgreSQL sintetico/fixture | opt-in: crea bases hijas y modifica exclusivamente fixtures PG18 |
 | `Backend/test/two-factor-audit.cjs` | integracion | fuera por defecto | Node22, otpauth, ws, PostgreSQL sintetico/fixture | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
 | `Backend/test/two-factor.cjs` | integracion | integration | Node22, otpauth, jsonwebtoken, ws, PostgreSQL sintetico/fixture | opt-in: crea bases hijas y modifica exclusivamente fixtures PG18 |
 | `Backend/test/yape-pilot.cjs` | integracion | fuera por defecto | Node22, qrcode, PostgreSQL sintetico/fixture | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
 | `scripts/test/admin-date-validation.test.cjs` | unitaria | unit | Node22 | revisada: mocks/archivos temporales/loopback; guard de red |
-| `scripts/test/admin-e2e.cjs` | E2E/navegador | fuera por defecto | Node22, PostgreSQL sintetico/fixture | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
+| `scripts/test/admin-e2e.cjs` | E2E/navegador | fuera por defecto | Node22, playwright, PostgreSQL sintetico/fixture, Playwright/Chromium externo al lockfile | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
 | `scripts/test/android-fcm-registration-native.cjs` | Android/dispositivo | fuera por defecto | Node22, Android SDK/dispositivo/fixture | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
 | `scripts/test/android-incident-tracking-native.cjs` | Android/dispositivo | fuera por defecto | Node22, Android SDK/dispositivo/fixture, dependencias Backend instaladas (rutas literales) | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
 | `scripts/test/android-location-native.cjs` | Android/dispositivo | fuera por defecto | Node22, Android SDK/dispositivo/fixture | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
@@ -86,6 +93,7 @@ Generado por `node scripts/test-catalog.cjs --write`. Clasificación revisada pa
 | `scripts/test/android-upgrade.test.cjs` | contrato | contract | Node22, historial Git y tags | revisada: mocks/archivos temporales/loopback; guard de red |
 | `scripts/test/backend-docker23.cjs` | manual/historica | fuera por defecto | Node22, dependencias Backend instaladas (rutas literales), herramientas opt-in indicadas en fuente | ALTO opt-in: verificar backups/contenedores/destino antes de ejecutar; fuera de runner |
 | `scripts/test/backend-history23.cjs` | manual/historica | fuera por defecto | Node22, PostgreSQL sintetico/fixture, dependencias Backend instaladas (rutas literales) | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
+| `scripts/test/browser-coverage.cjs` | E2E/navegador | fuera por defecto | Node22, v8-to-istanbul, istanbul-lib-coverage, istanbul-lib-report, istanbul-reports | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
 | `scripts/test/chatbot-ui-checks.cjs` | helper | fuera por defecto | Node22 | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
 | `scripts/test/client-checks.cjs` | helper | fuera por defecto | Node22 | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
 | `scripts/test/client-consumption.test.cjs` | unitaria | unit | Node22 | revisada: mocks/archivos temporales/loopback; guard de red |
@@ -104,7 +112,7 @@ Generado por `node scripts/test-catalog.cjs --write`. Clasificación revisada pa
 | `scripts/test/identity-visual.cjs` | E2E/navegador | fuera por defecto | Node22, Playwright/Chromium externo al lockfile, herramientas opt-in indicadas en fuente | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
 | `scripts/test/incident-tracking-flow.cjs` | E2E/navegador | fuera por defecto | Node22, Playwright/Chromium externo al lockfile | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
 | `scripts/test/k8s-integration.test.cjs` | integracion | fuera por defecto | Node22, PostgreSQL sintetico/fixture, herramientas opt-in indicadas en fuente | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
-| `scripts/test/password-recovery-flow.cjs` | E2E/navegador | fuera por defecto | Node22, PostgreSQL sintetico/fixture, Playwright/Chromium externo al lockfile, dependencias Backend instaladas (rutas literales) | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
+| `scripts/test/password-recovery-flow.cjs` | E2E/navegador | fuera por defecto | Node22, PostgreSQL sintetico/fixture, Playwright/Chromium externo al lockfile | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
 | `scripts/test/payment-audit-flow.cjs` | E2E/navegador | fuera por defecto | Node22, Playwright/Chromium externo al lockfile, dependencias Backend instaladas (rutas literales), Poppler, herramientas opt-in indicadas en fuente | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
 | `scripts/test/payment-flow.cjs` | E2E/navegador | fuera por defecto | Node22, PostgreSQL sintetico/fixture, Playwright/Chromium externo al lockfile, dependencias Backend instaladas (rutas literales) | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
 | `scripts/test/payment-production-browser.cjs` | E2E/navegador | fuera por defecto | Node22, Playwright/Chromium externo al lockfile | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
@@ -129,4 +137,4 @@ Generado por `node scripts/test-catalog.cjs --write`. Clasificación revisada pa
 | `scripts/test/visual-checks.cjs` | E2E/navegador | fuera por defecto | Node22 | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
 | `scripts/test/yape-pilot-flow.cjs` | E2E/navegador | fuera por defecto | Node22 | NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso |
 
-Alias conservado: yape-pilot-flow → payment-audit-flow. Solapamientos de scripts y referencias sin entrada directa se detallan en JSON; no se consideran helpers huérfanos automáticamente. Las pruebas manuales/dispositivo y live no se incluyen en npm test ni CI mínimo. No se eliminó ni reescribió ninguna prueba previa.
+Alias conservado: yape-pilot-flow → payment-audit-flow. Solapamientos de scripts y referencias sin entrada directa se detallan en JSON; no se consideran helpers huérfanos automáticamente. Las pruebas manuales/dispositivo y live no se incluyen en npm test ni CI mínimo. El inventario refleja los fixtures y las pruebas de cada avance.

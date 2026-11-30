@@ -1,5 +1,48 @@
 # Historial de versiones
 
+## 1.3.0 · Acceso administrativo
+
+- Acceso al panel con código único y contraseña, seguido de 2FA obligatorio. La migración 017 permite aprovisionar el código sin cambiar la cuenta ni su contraseña.
+- El cliente muestra «Sin referencia registrada» en las incidencias sin dirección.
+- El contrato de paridad entre el monolito y el Gateway incluye la nueva ruta administrativa y verifica 80 rutas.
+
+## 1.3.0 · Cierre de Android
+
+- Respaldo y transferencia de datos de la aplicación desactivados. La sesión conserva el almacenamiento cifrado con Android Keystore.
+- Release HTTPS con validación de recursos durante Gradle. Variante Lab con paquete independiente y HTTP restringido al túnel local de la exposición.
+- Guía revisada para Ubuntu Server, conexión de Android y publicación posterior en GitHub.
+
+## 1.3.0 · Candidata local
+
+- Android usa versionCode 11. Cliente web, panel y paquetes npm declaran 1.3.0.
+- Se corrigió el Compose de la base de demostración y se documentó el arranque con su configuración privada.
+- Se añadió verificación del alta administrativa, rechazo de DNI incorrecto, OTP simulado y login sobre PostgreSQL aislado.
+- Los diagramas editables se conservan en `docs/diagramas/`. Se retiró del seguimiento el material exclusivamente académico.
+- SonarQube conserva el proyecto `hidro-mejora-120` y sus reglas de análisis.
+
+## 1.3.0 · Calidad para SonarQube
+
+- Las API de Auth y Gateway envían una CSP estricta para respuestas JSON. Las promesas de introspección, cierre y formularios atienden sus rechazos, y Node ya no puede terminar por un rechazo sin manejar.
+- Las expresiones con retroceso del catálogo de HidroBot, el correo del padrón, la detección de texto interno de Groq y los códigos de incidencia ahora son lineales. Las dos copias del catálogo siguen siendo idénticas.
+- Las imágenes web y del panel ejecutan nginx sin privilegios en el puerto 80. Los Compose de laboratorio toman la contraseña de PostgreSQL de `LAB_DB_PASSWORD`. Las herramientas `demo.cjs` y `revisar-oceano.cjs` invocan Docker desde una ruta fija y la revisión genera su propia credencial. La semilla usa `secrets.randbelow`.
+- Las rutas de fotografías y cortes de `operations`, la restauración de sesión, la 2FA, el emisor de sesión y la ubicación del suministro se comparten entre el monolito y los servicios, sin cambiar sus contratos.
+- Se añadieron pruebas de integración de las rutas operativas, de reportes y notificaciones, y del runtime de dominio con introspección firmada. Los servicios arrancados en otro PID heredan la medición de cobertura. La E2E del panel puede capturar la cobertura del navegador, que se convierte a LCOV solo para el código idéntico al repositorio.
+- `scripts/hidrobot-groq/` y `scripts/revisar-oceano.cjs` se declaran como código de prueba en SonarQube.
+
+## Estabilización para Software I
+
+- Compose construye las imágenes desde el ZIP y conserva PostgreSQL en un volumen. Incluye los seis servicios y tres workers de demostración.
+- Kubernetes comparte el perfil reproducible, aplica las migraciones mediante un Job y separa ConfigMaps, Secrets y PVC.
+- Se corrigieron el healthcheck del cliente monolítico y las pruebas web y Android que aún omitían el DNI o usaban selectores anteriores.
+- Los diez pares existentes se conservaron. Se actualizaron solo los nombres ficticios de los titulares y se registraron sus ediciones.
+
+## Titularidad para la exposición final de Software I del 3 de diciembre de 2026
+
+- Padrón independiente con DNI protegido, contacto autorizado para el modo real y vinculación por el OTP vigente.
+- Registro, login y recuperación alineados entre web, Android, monolito y Auth. Recuperación al correo verificado con revocación de sesiones anteriores.
+- Gestión de padrón con 2FA administrativo, auditoría y DNI enmascarado.
+- Migración 016, reinicio sintético local con respaldo restaurable y procedimiento para Ubuntu Server.
+
 ## Integraciones de Hidro-Mejora 1.2.4
 
 - HidroBot pide orientación directa a GroqCloud, traduce las referencias de evidencia en el backend y usa el catálogo oficial si la respuesta contiene referencias internas.
@@ -22,12 +65,12 @@
 - El cliente genera recibos y constancias A4 con la nueva identidad. Las constancias distinguen el código, el identificador interno y la referencia declarada.
 - Se corrigió la pérdida de la última navegación durante una transición y se incorporaron pruebas de consumos, navegación y revisión manual. La guía de revisión local incluye la aplicación, el panel y las evidencias.
 
-## Candidata local integrada para la feria
+## Candidata local integrada para la exposición
 
 - HidroBot conserva el último tema público para reformular, resumir o ampliar una respuesta desde la interfaz modernizada. Si falta el contexto o ha caducado, pide precisar el tema.
 - La referencia Android 1.2.2 (código 8) corresponde a la candidata anterior. La integración queda preparada para validación local antes de asignar una versión de distribución.
 
-## Interfaz para la feria
+## Interfaz para la exposición
 
 - Inicio reúne el suministro, el estado de la cuenta, el saldo y los vencimientos. El acceso y el historial mejoran la lectura y las áreas táctiles. HidroBot adapta el panel al espacio disponible al escribir.
 - Admin distingue la navegación del área de trabajo, alinea los indicadores y amplía los controles de filtros y tablas.
@@ -52,7 +95,7 @@
 - Se mantiene el contrato de Android LAB v10 y se documentan la activación autorizada, las cuotas, la reversión y la demostración con el simulador.
 - Añadidas siete pruebas de la cadena Gateway, Auth, conversación y adaptador con transporte controlado: sin JWT ni datos de cuenta hacia el proveedor, plazo vencido, pausa por 429, errores 4xx y 5xx, saturación, desconexión del cliente y aislamiento entre sesiones.
 - Documentada la verificación de condiciones de Groq del 2026-11-18 y corregida la cuota: la página publica los límites como base del plan Developer, sin confirmar el nivel gratuito.
-- La rama queda excluida de despliegues Git en ambos `vercel.json`. Añadidas las evidencias para la feria.
+- La rama queda excluida de despliegues Git en ambos `vercel.json`. Añadidas las evidencias para la exposición.
 - Añadido el lanzador aislado del ensayo Android LAB, Gateway, conversación y GroqCloud: sandbox sin red ni entorno, relés Unix con destino fijo, presupuesto de peticiones y clave nueva por descriptor. Su ensayo controlado pasa sin salir a Internet.
 - Añadido `--bridge-check`, que ensaya el cambio y la restauración del puente con el teléfono y un Gateway real en 8285, y comprobaciones de aislamiento sobre los procesos vivos. Documentado cómo verificar la respuesta generada dentro de HidroBot.
 - El primer ensayo real se limita por defecto a una solicitud. El lanzador verifica que la clave no aparezca en respuestas ni registros, y el nuevo `adb-bridge.sh` cambia y restaura el puente de la APK LAB sin tocar la APK.
@@ -77,7 +120,7 @@
 - Las imágenes monolíticas de Docker y Kubernetes local incluyen los módulos de rutas extraídos por el PR #32. Las protecciones transaccionales de recibos y pagos, la migración 015 y los contratos REST y Socket.IO conservan la implementación de main.
 - Los dos proyectos Vercel excluyen main y la rama de integración de despliegues Git. Render oficial sigue en 94fa05f hasta que se autorice un despliegue por separado.
 
-## Presentación del repositorio para la feria — 2026-11-17
+## Presentación del repositorio para la exposición — 2026-11-17
 
 - Reorganizado el README para presentar Android, el panel administrativo, la arquitectura, las instrucciones y las limitaciones del proyecto; sin cambios funcionales ni de versiones.
 

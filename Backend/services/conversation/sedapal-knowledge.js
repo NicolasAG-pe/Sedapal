@@ -122,10 +122,17 @@
   const followupVerb = /^(?:(?:di|decir|cuenta|contar|explica|explicar|aclara|aclarar|da|dar|brinda|brindar|muestra|mostrar|amplia|ampliar|detalla|detallar|profundiza|profundizar)(?:melo|me|lo)?|me (?:das|dices|cuentas|explicas|brindas|muestras)|(?:quiero|quisiera|necesito)(?: saber| ver| leer)?) /;
   const simplerWording = /^(?:(?:un poco )?mas (?:sencillo|simple|facil|claro)|(?:con|en) palabras (?:mas )?(?:sencillas|simples|claras)|con otras palabras|de otra (?:manera|forma)|de (?:manera|forma) (?:mas )?(?:sencilla|simple|facil|clara))$/;
   const detailWording = /^(?:(?:un poco )?mas(?: (?:de )?(?:detalle|detalles|informacion|info)| al detalle)?|algo mas|paso a paso|(?:en|al) detalle|con(?: un poco)? mas (?:de )?detalle(?:s)?|(?:la |esa )?informacion|(?:el )?detalle|(?:con )?(?:un|otro) ejemplo)$/;
+  // Recorte lineal de ¿¡ iniciales y ?!. finales (evita el retroceso de /[?!.]+$/g).
+  function trimQuestionMarks(text){
+    let start = 0, end = text.length;
+    while (start < end && (text[start] === '¿' || text[start] === '¡')) start++;
+    while (end > start && (text[end - 1] === '?' || text[end - 1] === '!' || text[end - 1] === '.')) end--;
+    return text.slice(start, end);
+  }
   function followupStyle(message){
     const raw = normalize(message);
     if (/<\/?[a-z][^>]*>/i.test(raw)) return undefined;
-    const request = raw.replace(/^[¿¡]+|[?!.]+$/g,'').trim()
+    const request = trimQuestionMarks(raw).trim()
       .replace(followupOpening,'').replace(followupCourtesy,'').replace(followupPurpose,'')
       .replace(followupReference,'').replace(followupAuxiliary,'');
     if (/^(?:resum(?:e|ir)(?:melo|me|lo)?|(?:haz|hacer|da|dar)(?:me)? un resumen)$/.test(request)) return 'summary';

@@ -2,31 +2,65 @@
 // Opt-in. Ejecutar desde la raíz con Node y Docker. Solo toca el laboratorio fijo.
 const assert = require('node:assert/strict');
 const http = require('node:http');
+const fs = require('node:fs');
 const { randomUUID, randomBytes, randomInt } = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 const { setTimeout: delay } = require('node:timers/promises');
 const { PNG } = require('pngjs');
 global.WebSocket = require('ws');
 const { io } = require('../../Frontend/assets/vendor/socket.io.min.js');
-const base = 'http://127.0.0.1:8280';
-const adminBase = 'http://127.0.0.1:8281';
-const project = 'hidro-ms120-services';
-const compose = ['compose', '--project-name', project, '--env-file', '.env.services', '-f', 'compose.services.yaml'];
+const base = 'http://127.0.0.1:' + (process.env.HIDRO_SMOKE_WEB_PORT || '8280');
+const adminBase = 'http://127.0.0.1:' + (process.env.HIDRO_SMOKE_ADMIN_PORT || '8281');
+const project = process.env.HIDRO_SMOKE_PROJECT || 'hidro-servicios';
+const compose = ['compose', '--project-name', project, '--env-file', process.env.HIDRO_SMOKE_ENV || '.env.services',
+    '-f', 'compose.services.yaml'];
+const kubeconfig = process.env.HIDRO_SMOKE_KUBECONFIG;
+const context = process.env.HIDRO_SMOKE_CONTEXT;
+const namespace = process.env.HIDRO_SMOKE_NAMESPACE || 'hidro';
+if (kubeconfig) assert.match(context, /^kind-hidro-[a-z0-9-]+$/);
+const kubectl = ['--kubeconfig', kubeconfig, '--context', context, '-n', namespace];
 
-function docker(args) {
-    return execFileSync('docker', [...compose, ...args], { encoding: 'utf8', timeout: 30000,
-        stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+function run(tool, args, input) {
+    return execFileSync(tool, args, { encoding: 'utf8', timeout: 30000,
+        input, stdio: [input ? 'pipe' : 'ignore', 'pipe', 'pipe'] }).trim();
 }
-function lifecycle(action, service) {
+function docker(args, input) {
+    return run('docker', [...compose, ...args], input);
+}
+async function lifecycle(action, service) {
+    if (kubeconfig) {
+        const replicas = action === 'start' ? '1' : '0';
+        run('kubectl', [...kubectl, 'scale', 'deployment/' + service, '--replicas=' + replicas]);
+        await until(() => {
+            const result = JSON.parse(run('kubectl', [...kubectl, 'get', 'pods', '-l', 'app=' + service, '-o', 'json']));
+            return action === 'start' ? result.items.some(pod => pod.status.phase === 'Running') : result.items.length === 0;
+        }, 'Pods ' + service, 45000);
+        return;
+    }
     const id = docker(['ps', '-a', '-q', service]);
     assert.match(id, /^[a-f0-9]{12,64}$/);
     // Arrancar este contenedor sin volver a ejecutar db-init ni sus dependencias.
-    execFileSync('docker', [action, id], { timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] });
+    run('docker', [action, id]);
 }
 function fixture(service, operation, data) {
-    try { return JSON.parse(docker(['exec', '-T', service, 'node', '-e',
-        "require('./test/services-fixture.cjs').fixture(process.env,process.argv.slice(1)).then(value=>console.log(JSON.stringify(value))).catch(error=>{console.error(error.code||error.name);process.exitCode=1;})",
-        operation, JSON.stringify(data || {})])); } catch (_) { throw Error('Fixture ' + service + '/' + operation); }
+    const args = ['node', '-', operation, JSON.stringify(data || {})];
+    // Código de prueba desde stdin, fuera de la imagen que se distribuye.
+    const source = fs.readFileSync(require.resolve('./services-fixture.cjs'), 'utf8');
+    const loader = `const fixture = {exports:{}};
+        new Function('require', 'module', ${JSON.stringify(source)})(
+            require('node:module').createRequire(process.cwd()+'/test/services-fixture.cjs'), fixture);
+        fixture.exports.fixture(process.env, process.argv.slice(2))
+            .then(value=>console.log(JSON.stringify(value)))
+            .catch(error=>{console.error(error.code||error.name);process.exitCode=1;});`;
+    try {
+        const value = kubeconfig
+            ? run('kubectl', [...kubectl, 'exec', '-i', 'deployment/' + service, '--', ...args], loader)
+            : docker(['exec', '-T', service, ...args], loader);
+        return JSON.parse(value);
+    } catch (error) {
+        const diagnostic = String(error.stderr || '').trim().split('\n').find(line => /^(?:[0-9A-Z]{5}|AssertionError|Error|TypeError)$/.test(line));
+        throw Error('Fixture ' + service + '/' + operation + (diagnostic ? ' (' + diagnostic + ')' : ''));
+    }
 }
 async function request(path, expected, { method = 'GET', token, data, panel = false } = {}) {
     const response = await fetch((panel ? adminBase : base) + path, { method, headers: {
@@ -42,8 +76,8 @@ async function request(path, expected, { method = 'GET', token, data, panel = fa
     if (response.headers.get('content-type')?.includes('json')) return response.json();
     return Buffer.from(await response.arrayBuffer());
 }
-async function until(check, label) {
-    const deadline = Date.now() + 15000;
+async function until(check, label, timeout = 15000) {
+    const deadline = Date.now() + timeout;
     while (Date.now() < deadline) {
         const result = await check();
         if (result) return result;
@@ -52,12 +86,12 @@ async function until(check, label) {
     throw Error('Tiempo agotado: ' + label);
 }
 async function mockCode(worker, operation, makeRequest) {
-    lifecycle('stop', worker);
+    await lifecycle('stop', worker);
     let id, code;
     try {
         id = await makeRequest();
         code = fixture('auth', operation, { id });
-    } finally { lifecycle('start', worker); }
+    } finally { await lifecycle('start', worker); }
     await until(() => {
         const proof = fixture('auth', operation, { id, status: true });
         return proof?.status === 'aceptado' && proof.stub && proof.cleared;
@@ -113,7 +147,8 @@ async function connect(token) {
 }
 
 async function main() {
-    assert.match(docker(['ps', 'gateway', '--format', '{{.Project}}']), /^hidro-ms120-services$/);
+    if (!kubeconfig) assert.equal(docker(['ps', 'gateway', '--format', '{{.Project}}']), project);
+    else run('kubectl', [...kubectl, 'rollout', 'status', 'deployment/gateway', '--timeout=20s']);
     await until(async () => (await fetch(base + '/api/health')).ok, 'salud inicial del gateway');
     assert.ok((await request('/api/health', 200)).auth_contract);
     await request('/internal/v1/auth/introspect', 405, { method: 'POST', data: {} });
@@ -129,14 +164,30 @@ async function main() {
 
     const password = 'FixtureServices123';
     const supply = String(randomInt(900000000, 999999999)), correo = 'services' + supply + '@example.invalid';
+    const dni = String(randomInt(10000000, 100000000));
+    fixture('auth', 'padron', { supply, dni });
     const adminSupply = String(randomInt(800000000, 899999999));
-    fixture('auth', 'admin', { supply: adminSupply, password });
+    const access = fixture('auth', 'admin', { supply: adminSupply, password });
     const login = (number, pwd, panel = false) => request('/api/auth/login', 200, { method: 'POST',
-        data: { numero_suministro: number, password: pwd }, panel });
-    const admin = await login(adminSupply, password, true);
+        data: { numero_suministro: number, dni, password: pwd }, panel });
+    const challenge = await request('/api/auth/admin/login', 202, { method: 'POST',
+        panel: true, data: { codigo_admin: access.code, password } });
+    const admin = await request('/api/auth/2fa/login', 200, { method: 'POST',
+        panel: true, data: { desafio: challenge.desafio, codigo: access.totp } });
+    const registration = { correo, numero_suministro: supply, dni, password, password_confirmacion: password };
+    await request('/api/auth/otp/register', 409, { method: 'POST',
+        data: { ...registration, solicitud_id: randomUUID(), dni: '00000000' } });
     const otp = await mockCode('email-worker', 'otp', async () => (await request('/api/auth/otp/register', 202,
-        { method: 'POST', data: { correo, numero_suministro: supply, password, solicitud_id: randomUUID() } })).registro_id);
-    await request('/api/auth/verify-email', 201, { method: 'POST', data: { registro_id: otp.id, codigo: otp.code } });
+        { method: 'POST', data: { ...registration, solicitud_id: randomUUID() } })).registro_id);
+    const confirmations = await Promise.all([true, false].map(panel => request('/api/auth/verify-email', [201, 400],
+        { method: 'POST', panel, data: { registro_id: otp.id, codigo: otp.code } })));
+    assert.deepEqual(confirmations.sort(), [201, 400]);
+    await request('/api/auth/otp/register', 409, { method: 'POST',
+        data: { ...registration, correo: 'otro' + correo, solicitud_id: randomUUID() } });
+    await request('/api/auth/login', 401, { method: 'POST',
+        data: { numero_suministro: supply, dni: '00000000', password } });
+    const { items: registry } = await request('/api/admin/padron?suministro=' + supply, 200, { token: admin.token, panel: true });
+    assert.ok(registry[0].registrado && registry[0].dni_mascarado === '••••••••');
     const user = await login(supply, password);
     const token = user.token;
     await request('/api/me/perfil', 200, { token });
@@ -254,7 +305,7 @@ async function main() {
         console.log('OK incidencia, PNG, reintento de cambio, cortes, atención y detalle compuesto');
 
         const recovered = await mockCode('recovery-worker', 'recovery', async () => (await request('/api/auth/password-recovery/request', 202,
-            { method: 'POST', data: { correo, solicitud_id: randomUUID() } })).solicitud_id);
+            { method: 'POST', data: { numero_suministro: supply, dni, solicitud_id: randomUUID() } })).solicitud_id);
         const permission = await request('/api/auth/password-recovery/verify', 200, { method: 'POST',
             data: { solicitud_id: recovered.id, codigo: recovered.code } });
         const newer = 'FixtureServices456';
@@ -267,18 +318,18 @@ async function main() {
         const current = await login(supply, newer);
         console.log('OK recuperación con worker de correo independiente y revocación REST/Socket.IO');
 
-        lifecycle('stop', 'operations');
+        await lifecycle('stop', 'operations');
         try {
             await request('/api/me/incidencias', 503, { token: current.token });
             await request('/api/me/recibos', 200, { token: current.token });
-        } finally { lifecycle('start', 'operations'); }
+        } finally { await lifecycle('start', 'operations'); }
         await until(async () => (await fetch(base + '/api/health')).ok, 'reanudación Operations');
-        lifecycle('stop', 'realtime');
+        await lifecycle('stop', 'realtime');
         let offlineReceipt;
         try {
             offlineReceipt = (await request('/api/admin/recibos', 201, { method: 'POST', token: admin.token,
                 data: { ...receiptData, periodo: '2026-12' } })).recibo;
-        } finally { lifecycle('start', 'realtime'); }
+        } finally { await lifecycle('start', 'realtime'); }
         await until(async () => (await fetch(base + '/api/health')).ok, 'reanudación Realtime');
         console.log('OK Realtime listo tras reinicio');
         const reconnected = await connect(current.token);
@@ -286,11 +337,11 @@ async function main() {
             await until(() => fixture('realtime', 'event', { receipt: offlineReceipt.id_recibo })?.delivered, 'eventos persistidos durante caída');
         } finally { reconnected.disconnect(); }
         console.log('OK caída aislada de Operations, escritura con Realtime detenido, reinicio y drenaje durable');
-        lifecycle('stop', 'auth');
+        await lifecycle('stop', 'auth');
         try {
             await request('/api/cortes', 200);
             await request('/api/me/recibos', 503, { token: current.token });
-        } finally { lifecycle('start', 'auth'); }
+        } finally { await lifecycle('start', 'auth'); }
         await until(async () => (await fetch(base + '/api/health')).ok, 'reanudación Auth');
         await request('/api/me/recibos', 200, { token: current.token });
         console.log('OK Auth caído: ruta pública disponible, permisos cerrados y sesión recuperable al volver');

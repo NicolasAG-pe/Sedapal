@@ -158,7 +158,10 @@ test('DB-T07: API real sin piloto conserva 200/409/400/401/403/404 y errores san
     const ctx = await iniciar({ schemaSql: productionSchema(true), databasePrefix: 'receipt_prod_http', registrationEnabled: '0', autoDrain: false });
     try {
         await seed(ctx.db);
-        const admin = (await ctx.request('login', { numero_suministro: '900001112', password: 'FixtureReceipt42' }, 200)).data.token;
+        const { adminAccess, loginAdmin } = require('./admin-access-fixture.cjs');
+        const { rows: [operator] } = await ctx.db.query("SELECT id_usuario FROM usuarios WHERE rol='admin'");
+        const access = await adminAccess(ctx.db, operator.id_usuario);
+        const admin = (await loginAdmin(ctx.request, access, 'FixtureReceipt42')).token;
         const user = (await ctx.request('login', { numero_suministro: '900001111', password: 'FixtureReceipt42' }, 200)).data.token;
         let ip = 1;
         const request = async (id, action, token = admin, data = body('http-' + id)) => {

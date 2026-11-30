@@ -211,3 +211,7 @@ No todos los eventos llegan a admins: la tabla refleja emisores reales, aunque e
 Los clientes mantienen una conexión por sesión, permiten polling y WebSocket y reconectan con demora de 1 a 8 segundos. No interpretan el evento como sustituto de datos completos: vuelven a consultar el módulo visible; el cliente también refresca notificaciones. Al cerrar sesión, cancelan peticiones, limpian listeners/timers y desconectan el socket.
 
 No hay cola persistente de eventos ni recuperación automática de cada mensaje perdido. La reconsulta REST recupera el estado. Las salas viven en una instancia; la expiración JWT se valida al conectar/reconectar, sin un temporizador servidor que desconecte al llegar `exp`.
+
+## Padrón de titularidad y cambios de Auth
+
+[Contrato de registro, login, recuperación y rutas del padrón](TITULARIDAD.md#contrato).

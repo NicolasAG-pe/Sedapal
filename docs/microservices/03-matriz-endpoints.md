@@ -1,13 +1,19 @@
 # Matriz de endpoints — base 1be9c28
 
+En 1.3.0, el contrato de paridad cubre 80 combinaciones de método y ruta del
+monolito, incluida `GET /api/health`. Auth es propietario de
+`POST /api/auth/admin/login`, que inicia el desafío 2FA con código administrativo
+y contraseña. [Contrato de acceso administrativo](../ACCESO-ADMIN.md).
+
+La matriz siguiente conserva el inventario de la auditoría original de 75 rutas.
+
 MS-05 comprueba las 75 combinaciones de método y ruta contra el runtime de los
 procesos separados. Las referencias SQL de la matriz incluyen dependencias
 lógicas, que en el laboratorio pasan por funciones y proyecciones cuando el
 dominio propietario es otro. Consulta la [matriz de procesos, datos y eventos](10-laboratorio-servicios.md).
 
 
-75 rutas registradas y contrastadas con Express en Node 22.23.4. Estado: auditoría
-actual, **no distribución implementada**. Los dominios son propietarios propuestos.
+La auditoría original contrastó 75 rutas con Express en Node 22.23.4 y propuso los propietarios por dominio.
 
 Toda fila JWT/Admin incorpora además SELECT sobre usuarios, suministros y
 usuario_2fa por `requiereAuth`. Admin añade comprobación de rol actual. «Propio»

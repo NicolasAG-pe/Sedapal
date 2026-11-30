@@ -24,6 +24,13 @@
   };
   const known = new Set([...Object.values(categories).flat(), ...months, 'pendiente', 'pagado', 'promedio', 'comparar']);
   const temporalWords = new Set(['pasado','pasada','presente','actual','previo','anterior','siguiente','proximo']);
+  // Dígitos finales de un código sin expresiones con retroceso (p. ej. INC-000123 -> 000123).
+  function trailingDigits(value) {
+    const text = String(value || '');
+    let start = text.length;
+    while (start > 0 && text[start - 1] >= '0' && text[start - 1] <= '9') start--;
+    return start < text.length ? text.slice(start) : undefined;
+  }
   function normalize(text) {
     return String(text || '').slice(0, 500).toLowerCase().replace(/m³/g, 'm3')
       .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -181,7 +188,7 @@
         const failure=unavailable('incidents','tus incidencias',action);
         if (failure) return failure;
         const list=data.incidents;
-        const match=intent.code ? list.find(i=>String(i.id)===intent.code || /\d+$/.exec(i.code||'')?.[0]===intent.code) : list[0];
+        const match=intent.code ? list.find(i=>String(i.id)===intent.code || trailingDigits(i.code)===intent.code) : list[0];
         if (!match) return result(list.length ? 'No encontré ese número de incidencia en tu suministro.' : 'No hay incidencias registradas para tu suministro.',action);
         const heading=intent.code ? 'Incidencia' : 'La más reciente de '+list.length;
         return result(heading+' · '+[match.code,match.tipo,match.estado].filter(Boolean).join(' · ')+'.',action);

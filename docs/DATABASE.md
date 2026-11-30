@@ -32,6 +32,8 @@ Las migraciones incrementales requieren tablas base: `pagos`, por ejemplo, está
 | 012 | Dispositivos y entregas push; capacidades/configuración propias |
 | 013 | Seguimiento de incidencias |
 | 014 | Compatibilidad de operaciones sin piloto; requiere008 y rechaza tabla piloto |
+| 015 | Contratos, roles y proyecciones de servicios separados |
+| 016 | Padrón de titularidad independiente, auditoría, revisión de OTP y suministro sin cuenta |
 
 En un laboratorio **nuevo y dedicado** que necesite recuperación/push, partir de init.sql y evaluar011→012, sin repetir los bloques ya incorporados ni aplicar014. Habilitar flags no sustituye aplicar el esquema correspondiente, y aplicar SQL no habilita proveedores.
 

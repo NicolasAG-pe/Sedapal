@@ -11,3 +11,7 @@ La [baseline](../specs/baseline.md) conserva referencia d3d27d0; no convertir re
 Se utilizan convenciones documentales de GitHub Spec Kit, redactadas manualmente. No se instaló su CLI ni se afirma que sus comandos estén integrados con OpenCode/Codex. [Integración prevista](../specs/spec-kit-integration.md). Mantener la rama autorizada en lugar de crear ramas automáticamente.
 
 Las carpetas de especificaciones conservan la evidencia y las tareas de sus avances originales. Para el código integrado y la ejecución remota posterior, consultar [el índice de especificaciones](../specs/README.md) y [CI](CI.md); no atribuir un resultado posterior a un SHA histórico.
+
+## Titularidad de suministros · SDD 009
+
+[Requisitos, diseño y validación](../specs/009-titularidad-suministros/spec.md). El avance de demostración usa una rama local y PostgreSQL aislado conforme a la autorización de esta entrega.

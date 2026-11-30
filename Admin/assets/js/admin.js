@@ -15,11 +15,11 @@
   const authControllers=new Set();
   let page = 'admin', attempt = 0;
   const allowedPages = ['admin', 'admin-usuarios', 'admin-recibos', 'admin-cortes',
-    'admin-incidencias', 'admin-pagos', 'admin-atencion', 'admin-cuenta'];
+    'admin-incidencias', 'admin-pagos', 'admin-atencion', 'admin-cuenta', 'admin-padron'];
   const api = shared.createApi(session, () => security.onSessionInvalidated(() =>
     logout('Sesión terminada o acceso denegado. Inicia sesión nuevamente.')));
   const security=window.createHMTwoFactorUI({session:{token:session.token,authFetch:authRequest},apiFetch:api.fetch,
-    showLogin:message=>logout(message || ''),
+    requireFactor:true,showLogin:message=>logout(message || ''),
     showChallenge:()=>{document.getElementById('admin-forgot-wrap').hidden=true;loginForm.hidden=true;document.getElementById('admin-password').value='';},
     authenticated:async data=>{
       const epoch=attempt;
@@ -59,12 +59,12 @@
   const realtime = shared.createRealtime(session, {
     events: ['incidencia:nueva', 'incidencia:actualizada', 'atencion:nueva',
       'atencion:actualizada', 'recibo:nuevo', 'recibo:actualizado', 'pago:nuevo', 'corte:actualizado'],
-    onChange: () => { if (session.isAdmin() && modules) modules.load(page); },
+    onChange: () => { if (session.isAdmin() && modules && page !== 'admin-padron') modules.load(page); },
     onStatus: updateConnection,
     onInvalidated: () => security.onSessionInvalidated(() => logout('Tu sesión cambió o terminó. Inicia sesión nuevamente.'))
   });
 
-  const passwordRecovery=window.createHMPasswordRecovery({container:document.getElementById('password-recovery'),
+  const passwordRecovery=window.createHMPasswordRecovery({admin:true,container:document.getElementById('password-recovery'),
     onOpen:()=>{security.clear();loginForm.reset();loginForm.hidden=true;document.getElementById('admin-forgot-wrap').hidden=true;},
     onClose:(message,success)=>logout(message,success)
   });
@@ -120,7 +120,7 @@
     loginError.textContent = message;
     loginError.hidden = !message;
     login.hidden = false;
-    document.getElementById('admin-supply').focus();
+    document.getElementById('admin-code').focus();
   }
   function navigate(next) {
     if (!session.isAdmin() || !modules) {
@@ -131,6 +131,7 @@
       history.replaceState(null, '', '#' + page);
       return;
     }
+    if (page === 'admin-padron' && next !== page) modules.clearSupplyEdit();
     page = allowedPages.includes(next) ? next : 'admin';
     document.getElementById('admin-security').hidden=page!=='admin-cuenta';
     if(page==='admin-cuenta')security.load();
@@ -156,17 +157,14 @@
   });
   window.addEventListener('hashchange', () => navigate(location.hash.slice(1)));
   document.getElementById('admin-logout').addEventListener('click', () => logout());
-  document.getElementById('admin-supply').addEventListener('input', event => {
-    event.target.value = event.target.value.replace(/\D/g, '').slice(0, 9);
-  });
   loginForm.addEventListener('submit', async event => {
     event.preventDefault();
     if (loginButton.disabled) return;
     loginError.dataset.result='error';loginError.setAttribute('role','alert');
-    const supply = document.getElementById('admin-supply').value.trim();
+    const code = document.getElementById('admin-code').value.trim();
     const password = document.getElementById('admin-password').value;
-    if (!/^\d{9}$/.test(supply) || password.length < 4) {
-      loginError.textContent = 'Ingresa un suministro de 9 dígitos y tu contraseña.';
+    if (!/^[a-fA-F0-9]{24}$/.test(code) || password.length < 4) {
+      loginError.textContent = 'Ingresa el código administrativo y tu contraseña.';
       loginError.hidden = false; return;
     }
     const currentAttempt = ++attempt;
@@ -176,9 +174,9 @@
     loginForm.setAttribute('aria-busy','true');
     loginError.hidden = true;
     try {
-      const response = await fetch(shared.apiUrl('/api/auth/login'), {
+      const response = await fetch(shared.apiUrl('/api/auth/admin/login'), {
         method: 'POST', signal: loginController.signal, headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ numero_suministro: supply, password })
+        body: JSON.stringify({ codigo_admin: code, password })
       });
       const data = await response.json();
       if (currentAttempt !== attempt) return;
@@ -186,8 +184,7 @@
         if(data.rol!=='admin')throw new Error('Este panel es exclusivo para administradores.');
         security.challenge(data);return;
       }
-      if (!response.ok || data.estado !== 'ok' || !data.token) throw new Error(data.mensaje || 'No se pudo iniciar sesión.');
-      await completeAdminLogin(data,currentAttempt,loginController.signal);
+      throw new Error(data.mensaje || 'No se pudo iniciar sesión.');
     } catch (error) {
       if (currentAttempt !== attempt || shared.ui.isAborted(error)) return;
       logout(error.message || 'No se pudo conectar con el servidor.');
@@ -1453,7 +1450,8 @@
 
 
 
-    const loaders = { admin: cargarDashboardAdmin, 'admin-cuenta': cargarCuentaAdmin,
+    const supplyRegistry = window.createHMSupplyRegistry({ root: main, apiFetch, notify });
+    const loaders = { 'admin-padron': supplyRegistry.load, admin: cargarDashboardAdmin, 'admin-cuenta': cargarCuentaAdmin,
       'admin-usuarios': cargarAdminUsuarios, 'admin-recibos': cargarAdminRecibos,
       'admin-cortes': cargarAdminCortes, 'admin-incidencias': cargarAdminIncidencias,
       'admin-pagos': cargarAdminPagos, 'admin-atencion': cargarAdminAtencion };
@@ -1474,7 +1472,9 @@
           if(!disposed && version===loadVersion)status.textContent='';
         }
       },
+      clearSupplyEdit: supplyRegistry.clear,
       dispose() {
+        supplyRegistry.clear();
         incidentTimeline.destroy();incidentChanges.clear();pendingIncidentChanges.clear();
         disposed = true;operationManager.dispose();
         cargarAdminPagosDebounced.cancel(); cargarAdminAtencionDebounced.cancel();

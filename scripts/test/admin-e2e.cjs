@@ -9,6 +9,7 @@ const path = require('node:path');
 const os = require('node:os');
 const http = require('node:http');
 const crypto = require('node:crypto');
+const { fixtureEnv, authorizeSupply, dniFor } = require('../../Backend/test/supply-ownership-fixture.cjs');
 const { spawn } = require('node:child_process');
 const { createRequire } = require('node:module');
 const requireBackend = createRequire(path.resolve('Backend/package.json'));
@@ -16,6 +17,7 @@ const { Pool } = requireBackend('pg');
 const WebSocket = requireBackend('ws');
 const root = path.resolve(__dirname, '../..');
 const password = 'FixtureAdmin123';
+const { adminAccess } = require('../../Backend/test/admin-access-fixture.cjs');
 const adminSupply = '900000001', userSupply = '900000002';
 const report = { database: 'hm_admin_test', checks: [], endpoints: {}, browserErrors: [], assetFailures: [] };
 function record(method, endpoint, status) {
@@ -42,8 +44,13 @@ async function browser(executable) {
   await new Promise((resolve, reject) => { ws.once('open', resolve); ws.once('error', reject); });
   let id = 0, sessionId;
   const pending = new Map(), requests = [], byRequest = new Map();
+  const sources = new Map(), coverage = [];
   ws.on('message', raw => {
     const message = JSON.parse(raw);
+    if (message.method === 'Debugger.scriptParsed' && /^https?:\/\//.test(message.params.url)) {
+      const { scriptId } = message.params;
+      sources.set(scriptId, command('Debugger.getScriptSource', { scriptId }).then(r => r.scriptSource, () => null));
+    }
     if (message.id && pending.has(message.id)) {
       const job = pending.get(message.id); pending.delete(message.id);
       message.error ? job.reject(new Error(job.method + ': ' + message.error.message)) : job.resolve(message.result);
@@ -72,12 +79,32 @@ async function browser(executable) {
   const { targetId } = await command('Target.createTarget', { url: 'about:blank' }, false);
   ({ sessionId } = await command('Target.attachToTarget', { targetId, flatten: true }, false));
   await command('Runtime.enable'); await command('Page.enable'); await command('Network.enable');
+  // Opcional: cobertura V8 del navegador para el análisis de calidad (scripts/test/browser-coverage.cjs).
+  const coverageDir = process.env.HIDRO_BROWSER_COVERAGE_DIR;
+  if (coverageDir) {
+    await command('Debugger.enable'); await command('Profiler.enable');
+    await command('Profiler.startPreciseCoverage', { callCount: true, detailed: true });
+  }
+  // V8 reinicia los contadores en cada toma: las instantáneas son disjuntas y se suman al convertir.
+  async function snapshotCoverage() {
+    const { result } = await command('Profiler.takePreciseCoverage');
+    for (const entry of result.filter(item => sources.has(item.scriptId))) {
+      const source = await sources.get(entry.scriptId);
+      if (source !== null) coverage.push({ url: entry.url, source, functions: entry.functions });
+    }
+  }
+  async function saveCoverage() {
+    await snapshotCoverage();
+    fs.mkdirSync(coverageDir, { recursive: true });
+    fs.writeFileSync(path.join(coverageDir, 'admin-e2e-' + process.pid + '-' + Date.now() + '.json'), JSON.stringify(coverage));
+  }
   async function evaluate(expression) {
     const value = await command('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
     if (value.exceptionDetails) throw new Error(value.exceptionDetails.exception?.description || value.exceptionDetails.text);
     return value.result.value;
   }
   async function goto(url) {
+    if (coverageDir) await snapshotCoverage();
     await command('Page.navigate', { url });
     await wait(() => evaluate('document.readyState === "complete" && document.URL.startsWith(' + JSON.stringify(url) + ')'), 'carga ' + url);
   }
@@ -89,7 +116,7 @@ async function browser(executable) {
     fs.writeFileSync(file, Buffer.from(result.data, 'base64'));
   }
   return { command, evaluate, goto, click, fill, submit, screenshot, requests,
-    async close() { ws.close(); chrome.kill('SIGTERM'); } };
+    async close() { if (coverageDir) await saveCoverage(); ws.close(); chrome.kill('SIGTERM'); } };
 }
 
 (async () => {
@@ -115,6 +142,8 @@ async function browser(executable) {
     report.database = database;
     assert.equal(Number((await pool.query("SELECT count(*) FROM information_schema.tables WHERE table_schema='public'")).rows[0].count), 0, 'La base de pruebas debe estar vacía. No tocar bases existentes.');
     await pool.query(fs.readFileSync(path.join(root, 'Base-de-Datos/init.sql'), 'utf8'));
+    await pool.query(fs.readFileSync(path.join(root, 'Base-de-Datos/migrations/016_padron_titularidad.sql'), 'utf8'));
+    await pool.query(fs.readFileSync(path.join(root, 'Base-de-Datos/migrations/017_acceso_administrativo.sql'), 'utf8'));
     ok('PostgreSQL aislado: esquema original en una base nueva y vacía');
 
     const probe = http.createServer(); await new Promise(resolve => probe.listen(0, '127.0.0.1', resolve));
@@ -144,7 +173,7 @@ async function browser(executable) {
     const outboxKey=crypto.randomBytes(32).toString('base64');
     const totpKey=crypto.randomBytes(32).toString('base64');
     backend = spawn(process.execPath, ['--require', path.join(root,'Backend/test/resend-fixture.cjs'), 'server.js'], { cwd: path.join(root, 'Backend'), stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env, PORT: String(backendPort), DATABASE_URL: '', DB_HOST: '127.0.0.1', DB_PORT: String(port),
+      env: { ...process.env, ...fixtureEnv, PORT: String(backendPort), DATABASE_URL: '', DB_HOST: '127.0.0.1', DB_PORT: String(port),
         POSTGRES_DB: database, POSTGRES_USER: 'hm_fixture', POSTGRES_PASSWORD: 'fixture-only-not-production',
         AUTH_TOKEN_SECRET: 'isolated-e2e-fixture-secret-not-production', NODE_ENV: 'development', CORS_ALLOWED_ORIGINS: origin,
         TOTP_ADMIN_ENROLLMENT_ENABLED:'1', TOTP_ENCRYPTION_KEY:totpKey,
@@ -164,14 +193,20 @@ async function browser(executable) {
       return response.headers.get('content-type')?.includes('application/json') ? response.json() : response.arrayBuffer();
     }
     for (const [supply, email] of [[adminSupply, 'admin@fixture.invalid'], [userSupply, 'cliente@fixture.invalid']]) {
-      const pending = await request('POST', '/api/auth/register', null, { numero_suministro: supply, correo: email, password }, 202);
+      await authorizeSupply(pool, supply);
+      const pending = await request('POST', '/api/auth/register', null, { numero_suministro: supply, dni: dniFor(supply), correo: email, password, password_confirmacion: password }, 202);
       await wait(()=>fs.existsSync(mailbox) && fs.readFileSync(mailbox,'utf8').includes(email),'worker sintético');
       const message = fs.readFileSync(mailbox,'utf8').trim().split('\n').map(JSON.parse).filter(m=>m.correo===email).at(-1);
       await request('POST', '/api/auth/verify-email', null, {registro_id:pending.registro_id,codigo:message.codigo}, 201);
     }
-    await pool.query("UPDATE usuarios SET rol='admin' WHERE correo='admin@fixture.invalid'");
-    let admin = await request('POST', '/api/auth/login', null, { numero_suministro: adminSupply, password }, 200);
-    const user = await request('POST', '/api/auth/login', null, { numero_suministro: userSupply, password }, 200);
+    const { rows: [operator] } = await pool.query("SELECT id_usuario FROM usuarios WHERE correo='admin@fixture.invalid'");
+    const access = await adminAccess(pool, operator.id_usuario, { TOTP_ENCRYPTION_KEY: totpKey });
+    async function apiAdminLogin() {
+      const challenge = await request('POST', '/api/auth/admin/login', null, { codigo_admin: access.codigo_admin, password }, 202);
+      return request('POST', '/api/auth/2fa/login', null, { desafio: challenge.desafio, codigo: access.codes.shift() }, 200);
+    }
+    const admin = await apiAdminLogin();
+    const user = await request('POST', '/api/auth/login', null, { numero_suministro: userSupply, dni: dniFor(userSupply), password }, 200);
     const jwt=requireBackend('jsonwebtoken');
     const claims=jwt.decode(user.token);delete claims.iat;delete claims.exp;
     const expiredToken=jwt.sign({...claims,exp:Math.floor(Date.now()/1000)-60},'isolated-e2e-fixture-secret-not-production');
@@ -180,7 +215,7 @@ async function browser(executable) {
     ok('JWT firmado pero expirado y firma alterada son rechazados por la API (401)');
     const userId = user.usuario.id_usuario;
     const supplyId = user.suministro.id_suministro;
-    const routes = [...['server.js', 'services/billing/routes.cjs', 'services/operations/routes.cjs', 'services/auth/reporting.cjs'].map(file => fs.readFileSync(path.join(root, 'Backend', file), 'utf8')).join('\n').matchAll(/app\.(get|post|patch)\(["'](\/api\/admin\/[^"']+)["'], requiereAdmin/g)];
+    const routes = [...['server.js', 'services/billing/routes.cjs', 'services/operations/routes.cjs', 'services/auth/reporting.cjs', 'services/auth/account-routes.cjs'].map(file => fs.readFileSync(path.join(root, 'Backend', file), 'utf8')).join('\n').matchAll(/app\.(get|post|patch)\(["'](\/api\/admin\/[^"']+)["'], requiereAdmin/g)];
     assert.equal(routes.length, 19);
     for (const route of routes) {
       const method = route[1].toUpperCase(), endpoint = route[2].replace(':id', '1');
@@ -199,15 +234,7 @@ async function browser(executable) {
     const attention = await request('POST', '/api/atencion', user.token, { categoria: 'Facturación', asunto: 'Consulta fixture', descripcion: 'Solicitud de prueba aislada' }, 201);
     ok('Datos de prueba creados únicamente en hm_admin_test');
 
-    chrome = await browser(process.env.HIDRO_TEST_CHROME || '/home/nico/.cache/puppeteer/chrome-headless-shell/linux-154.0.8037.57/chrome-headless-shell-linux64/chrome-headless-shell');
-    if (process.env.HIDRO_TEST_COMPOSE_SMOKE !== '0') {
-      await chrome.goto('http://localhost:8081/');
-      assert.equal(await chrome.evaluate('document.getElementById("admin-login").hidden'), false);
-      await chrome.screenshot(path.join(output, 'admin-local-login.png'));
-      assert.equal((await fetch('http://localhost:8080/')).status, 200);
-      assert.equal((await fetch('http://localhost:8081/api/health')).status, 200);
-      ok('8080 conserva Frontend; 8081 sirve login Admin y proxy /api/health con PostgreSQL local');
-    }
+    chrome = await browser(process.env.HIDRO_TEST_CHROME || require('playwright').chromium.executablePath());
     await chrome.goto(origin + '/');
     await require('./visual-checks.cjs').matrix(chrome,output,'admin-login','admin');
     await chrome.evaluate(`window.__sockets=[];const originalIO=window.io;window.io=Object.assign((...args)=>{const socket=originalIO(...args);window.__sockets.push(socket);return socket;},originalIO);void 0;`);
@@ -215,18 +242,53 @@ async function browser(executable) {
     await pause(100);
     assert.equal(await chrome.evaluate('document.getElementById("admin-content").children.length'), 0);
     const before = chrome.requests.length;
-    async function login(supply) {
-      await chrome.fill('#admin-supply', supply); await chrome.fill('#admin-password', password); await chrome.submit('#admin-login-form');
+    async function login(code, complete = true) {
+      await chrome.fill('#admin-code', code); await chrome.fill('#admin-password', password); await chrome.submit('#admin-login-form');
+      if (!complete) return;
+      await wait(() => chrome.evaluate('!document.getElementById("two-factor-login").hidden'), 'desafío obligatorio');
+      assert.equal(await chrome.evaluate('document.getElementById("admin-panel").hidden'), true);
+      await chrome.fill('#two-factor-login-code', access.codes.shift()); await chrome.submit('#two-factor-login');
     }
-    await login(userSupply);
+    await login('a'.repeat(24), false);
     await wait(() => chrome.evaluate('!document.getElementById("admin-login-error").hidden'), 'rechazo usuario normal');
     assert.equal(chrome.requests.slice(before).filter(item => item.url.includes('/api/admin/')).length, 0);
     assert.equal(await chrome.evaluate('sessionStorage.getItem("hm_admin_token")'), null);
     ok('Login normal rechazado sin consultas administrativas; hash sin sesión bloqueado');
-    await login(adminSupply);
+    await login(access.codigo_admin);
     await wait(() => chrome.evaluate('!document.getElementById("admin-panel").hidden && document.getElementById("adm-dash-usu").textContent==="2"'), 'resumen administrativo');
     await wait(() => chrome.evaluate('__sockets.filter(s=>s.connected).length===1'), 'Socket.IO');
     ok('Login admin y resumen: validación de rol y JWT contra PostgreSQL antes de mostrar datos');
+    if (process.env.HIDRO_E2E_ACCESO === '1') {
+      await chrome.click('#admin-nav [data-sec=admin-cuenta]');
+      await wait(() => chrome.evaluate('!document.getElementById("two-factor-open").disabled'), 'factor del administrador');
+      await chrome.click('#two-factor-open');
+      assert.equal(await chrome.evaluate('document.getElementById("two-factor-disable").hidden'), true);
+      await chrome.goto(origin + '/cliente/index.html');
+      const scenarios = [null, '', '   ', undefined, '  Referencia válida  '];
+      const incidents = scenarios.map((referencia, index) => ({ id_incidencia: 80 + index, tipo: 'Fuga de agua',
+        descripcion: 'Incidencia sintética', estado: 'Registrada', fecha_registro: '2026-11-29T10:00:00Z', referencia }));
+      await chrome.evaluate(`(() => {
+        const original = window.fetch;
+        window.fetch = (url, options) => String(url).endsWith('/api/me/incidencias')
+          ? Promise.resolve(Response.json({ incidencias: ${JSON.stringify(incidents)} }))
+          : original(url, options);
+      })()`);
+      await chrome.fill('#suministro', userSupply);
+      await chrome.fill('#login-dni', dniFor(userSupply));
+      await chrome.fill('#password', password);
+      await chrome.submit('#login-form');
+      await wait(() => chrome.evaluate('document.getElementById("view-dashboard").classList.contains("active")'), 'sesión cliente');
+      await chrome.click('[data-open-section="incidencias"]');
+      await wait(() => chrome.evaluate('document.querySelectorAll("#inc-list .inc-meta").length === 5'), 'cinco incidencias');
+      const references = await chrome.evaluate('Array.from(document.querySelectorAll("#inc-list .inc-meta"), item => item.textContent)');
+      assert.equal(references.filter(value => value.includes('Sin referencia registrada')).length, 4);
+      assert.equal(references.filter(value => value.includes('Referencia válida')).length, 1);
+      assert.doesNotMatch(references.join(' '), /\b(?:null|undefined)\b/);
+      assert.deepEqual(report.browserErrors, []);
+      ok('Chromium: acceso Admin con 2FA, login cliente y referencias ausentes o válidas');
+      return;
+    }
+
     await require('./visual-checks.cjs').matrix(chrome,output,'admin-dashboard','admin');
 
     async function nav(name, selector) {
@@ -353,60 +415,10 @@ async function browser(executable) {
     await wait(() => chrome.evaluate('!document.getElementById("two-factor-open").disabled'), 'configuración 2FA disponible');
     await chrome.click('#two-factor-open');
     assert.equal(await chrome.evaluate('document.getElementById("admin-security-dialog").matches(":modal")'), true);
-    await chrome.fill('#two-factor-password', 'Clave incorrecta de prueba');
-    await chrome.submit('#two-factor-manage');
-    await wait(() => chrome.evaluate('document.getElementById("two-factor-settings-error").textContent.length > 0'), 'contraseña incorrecta dentro del cuadro');
-    await chrome.fill('#two-factor-password', password);
-    await chrome.submit('#two-factor-manage');
-    await wait(() => chrome.evaluate('document.getElementById("two-factor-qr").naturalWidth>0'), 'QR privado visible');
-    const pendingFactor = await dbValue('SELECT pendiente_secreto FROM usuario_2fa WHERE id_usuario=$1',[admin.usuario.id_usuario]);
-    const {crearCifradoTotp} = require('../../Backend/totp-crypto');
-    const {TOTP, Secret} = requireBackend('otpauth');
-    const secret = crearCifradoTotp({TOTP_ENCRYPTION_KEY:totpKey}).decrypt(pendingFactor.pendiente_secreto,admin.usuario.id_usuario);
-    await chrome.fill('#two-factor-confirm-code', new TOTP({secret:Secret.fromBase32(secret)}).generate());
-    await chrome.submit('#two-factor-confirm');
-    await wait(() => chrome.evaluate('document.getElementById("admin-security-dialog").open && !document.getElementById("two-factor-codes").hidden && !document.getElementById("two-factor-controls").hasAttribute("aria-busy")'), 'códigos visibles después de rotar sesión');
-    assert.equal((await dbValue('SELECT activo FROM usuario_2fa WHERE id_usuario=$1',[admin.usuario.id_usuario])).activo,true);
-    const oneTimeRecovery = await chrome.evaluate('document.getElementById("two-factor-codes-list").textContent.split(String.fromCharCode(10))[0]');
-    await pressEscape();
-    await wait(() => chrome.evaluate('document.getElementById("admin-discard-dialog").open'), 'protección de los códigos de recuperación');
-    await chrome.click('#admin-discard-changes');
-    assert.equal(await chrome.evaluate('document.getElementById("two-factor-codes-list").textContent'), '');
-    assert.equal(await chrome.evaluate('document.getElementById("two-factor-qr").hasAttribute("src")'), false);
-    // Un GET que coincidió con el cambio puede llegar con el JWT recién revocado.
-    await chrome.evaluate(`(() => {
-      const original = window.fetch;
-      let release, lateProfile;
-      const gate = new Promise(resolve => { release = resolve; });
-      window.fetch = async (url, options) => {
-        if (String(url).endsWith('/api/me/perfil') && !lateProfile) {
-          lateProfile = gate.then(async () => {
-            const response = await original(url, options);
-            window.__oldProfileStatus = response.status;
-            return response;
-          });
-          return lateProfile;
-        }
-        if (String(url).endsWith('/api/auth/2fa/disable')) {
-          const response = await original(url, options);
-          window.fetch = original;
-          release();
-          await lateProfile;
-          await new Promise(resolve => setTimeout(resolve, 40));
-          return response;
-        }
-        return original(url, options);
-      };
-      document.querySelector('#admin-nav [data-sec="admin-cuenta"]').click();
-    })()`);
-    await chrome.click('#two-factor-open');
-    await chrome.fill('#two-factor-password', password);
-    await chrome.fill('#two-factor-existing-code', oneTimeRecovery);
-    await chrome.click('#two-factor-disable');
-    await wait(() => chrome.evaluate('document.getElementById("two-factor-status").textContent.startsWith("Desactivada") && !document.getElementById("two-factor-controls").hasAttribute("aria-busy")'), 'desactivar 2FA en fixture');
-    assert.equal(await chrome.evaluate('window.__oldProfileStatus'), 401);
+    assert.equal(await chrome.evaluate('document.getElementById("two-factor-disable").hidden'), true);
+    assert.equal(await chrome.evaluate('document.getElementById("two-factor-status").textContent.startsWith("Activada")'), true);
     await chrome.click('#two-factor-close');
-    ok('2FA de Admin: error visible, QR, activación, rotación de sesión, protección de códigos y desactivación');
+    ok('2FA obligatorio en Admin: el panel mantiene el factor y oculta desactivación');
 
     const socketsBeforeLogout = await chrome.evaluate('__sockets.length');
     // Respuesta ya iniciada, pero entregada al código tras cerrar sesión.
@@ -420,14 +432,13 @@ async function browser(executable) {
     await chrome.evaluate('location.hash="admin-usuarios"'); await pause(100);
     assert.equal(await chrome.evaluate('document.getElementById("admin-content").children.length'), 0);
     ok('Logout elimina datos, formularios, fotos, sesión y socket; una respuesta tardía no repuebla el DOM');
-    await login(adminSupply);
+    await login(access.codigo_admin);
     await wait(() => chrome.evaluate('!document.getElementById("admin-panel").hidden'), 'segundo login');
     await wait(() => chrome.evaluate('__sockets.filter(s=>s.connected).length===1'), 'socket segundo login');
     assert.equal(await chrome.evaluate('__sockets.length'), socketsBeforeLogout + 1);
     await chrome.click('#admin-logout');
     ok('Segundo login crea una conexión nueva y no conserva conexiones anteriores');
 
-    admin = await request('POST', '/api/auth/login', null, {numero_suministro:adminSupply, password}, 200);
     await require('./client-checks.cjs')({ chrome, origin, output, pool, request, admin, user, password,
       adminSupply, userSupply, supplyId, png, wait, pause, ok, expiredToken, mailbox });
 

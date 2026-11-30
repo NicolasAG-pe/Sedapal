@@ -45,6 +45,11 @@
         <div class="hint">Ingresa tu código de suministro de 9 dígitos.</div>
       </div>
       <div class="field">
+        <label for="login-dni">DNI del titular</label>
+        <input type="password" id="login-dni" inputmode="numeric" autocomplete="off"
+               maxlength="8" minlength="8" pattern="[0-9]{8}" required />
+      </div>
+      <div class="field">
         <label for="password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Contraseña</label>
         <input type="password" id="password" name="password" autocomplete="current-password"
                placeholder="••••••••" minlength="4" maxlength="128" required />
@@ -69,6 +74,11 @@
         <input type="text" id="reg-suministro" name="reg-suministro" inputmode="numeric" autocomplete="off"
                placeholder="Ej. 987654321" maxlength="9" minlength="9" pattern="[0-9]{9}" required />
         <div class="hint">Ingresa tu código de suministro de 9 dígitos.</div>
+      </div>
+      <div class="field">
+        <label for="reg-dni">DNI del titular</label>
+        <input type="password" id="reg-dni" inputmode="numeric" autocomplete="off"
+               maxlength="8" minlength="8" pattern="[0-9]{8}" required />
       </div>
       <div class="field">
         <label for="reg-pass">Contraseña</label>
@@ -630,7 +640,7 @@
   </div>
 
   <nav class="mobile-tabs" aria-label="Navegación inferior"><button class="nav-item active" data-sec="inicio" data-icon="home" type="button" aria-current="page"><span>Inicio</span></button><button class="nav-item" data-sec="historial" data-icon="receipt" type="button"><span>Recibos</span></button><button class="nav-item" data-sec="incidencias" data-icon="incident" type="button"><span>Reportar</span></button><button class="nav-item" data-sec="pagos" data-icon="payment" type="button"><span>Pagos</span></button><button class="nav-item" data-sec="perfil" data-icon="user" type="button"><span>Cuenta</span></button></nav>
-  <footer class="page">Hidro-Mejora · Proyecto universitario</footer>
+  <footer class="page">Hidro-Mejora 1.3.0 · Proyecto universitario</footer>
 </section>
 
 <!-- ============ SPOTLIGHT ONBOARDING AVANZADO ============ -->
@@ -965,6 +975,7 @@
   const btnMenu = document.getElementById('btn-menu');
   const form = document.getElementById('login-form');
   const inpSupply = document.getElementById('suministro');
+  const inpDni = document.getElementById('login-dni');
   const inpPass = document.getElementById('password');
   const formError = document.getElementById('form-error');
   const btnLogin = document.getElementById('btn-login');
@@ -974,6 +985,7 @@
   const regError = document.getElementById('reg-error');
   const regCorreo = document.getElementById('reg-correo');
   const regSuministro = document.getElementById('reg-suministro');
+  const regDni = document.getElementById('reg-dni');
   const regPass = document.getElementById('reg-pass');
   const regPass2 = document.getElementById('reg-pass2');
   const btnRegister = document.getElementById('btn-register');
@@ -1046,7 +1058,7 @@
       form.hidden=true;regForm.hidden=true;verifyForm.hidden=true;
       authToRegister.hidden=true;authToLogin.hidden=true;
       if(loginFoot)loginFoot.hidden=true;if(demoBox)demoBox.hidden=true;
-      loginTitle.textContent='Verificación en dos pasos';inpPass.value='';
+      loginTitle.textContent='Verificación en dos pasos';inpPass.value='';inpDni.value='';
     },
     authenticated:async data=>{
       if(data.usuario?.rol!=='usuario' || !/^\d{9}$/.test(data.suministro?.numero_suministro || '') || !data.token)throw new Error('Respuesta de sesión incompleta.');
@@ -1988,7 +2000,6 @@
   });
 
   /* ---------- Constantes de la app ---------- */
-  const APP_VERSION = '1.0'; // Beta 1.0 (coherente con el footer y login visibles).
   // FASE 32: se eliminó código muerto (hmHash, hmRand, generarRecibos).
   // La fuente de recibos es PostgreSQL vía /api/me/recibos (JWT).
 
@@ -4381,7 +4392,7 @@ async function descargarConstanciaPDF(r, btn){
       row.appendChild(code); row.appendChild(badge);
       const desc = document.createElement('div'); desc.className = 'inc-desc'; desc.textContent = inc.desc;
       const meta = document.createElement('div'); meta.className = 'inc-meta';
-      meta.textContent = inc.fecha + ' · ' + inc.dir + (inc.coords ? ' · ' + inc.coords : '');
+      meta.textContent = inc.fecha + ' · ' + (inc.dir?.trim() || 'Sin referencia registrada') + (inc.coords ? ' · ' + inc.coords : '');
       d.appendChild(row); d.appendChild(desc); d.appendChild(meta);
       if(inc.tieneFoto){
         const box = document.createElement('div'); box.className = 'tbl-actions';
@@ -5037,6 +5048,9 @@ async function descargarConstanciaPDF(r, btn){
       try{ el.setSelectionRange(np, np); }catch(e){}
     }
   }
+  for (const input of [inpDni, regDni]) {
+    input.addEventListener('input', () => { input.value = input.value.replace(/\D/g, '').slice(0, 8); });
+  }
   inpSupply.addEventListener('input', ()=>soloDigitosSuministro(inpSupply));
   regSuministro.addEventListener('input', ()=>soloDigitosSuministro(regSuministro));
 
@@ -5048,6 +5062,8 @@ async function descargarConstanciaPDF(r, btn){
   function mostrarRegistro(reintentar=false){
     if(registroPendiente && !reintentar){ mostrarVerificacion(); return; }
     verifyForm.hidden = true;
+    inpDni.value = '';
+    inpPass.value = '';
     form.hidden = true;
     if(demoBox) demoBox.hidden = true;
     if(loginFoot) loginFoot.hidden = true;
@@ -5063,6 +5079,7 @@ async function descargarConstanciaPDF(r, btn){
     interfaz2fa.clear();
     paymentRequests.clear();clearPaymentQr();paymentViewVersion++;paymentPilot=false;paymentPilotSynthetic=true;paymentExisting=false;document.getElementById('pay-existing-state').textContent='';document.getElementById('pay-existing-state').hidden=true;document.getElementById('pay-existing-history').hidden=true;
     verifyForm.hidden = true;
+    regDni.value = '';
     regForm.hidden = true;
     authToLogin.hidden = true;
     form.hidden = false;
@@ -5147,7 +5164,7 @@ async function descargarConstanciaPDF(r, btn){
       }
       return;
     }
-    mostrarLogin();inpSupply.value=suministro;inpPass.value='';inpPass.focus();
+    mostrarLogin();inpSupply.value=suministro;inpPass.value='';inpDni.focus();
     showSuccess('Correo verificado. Ya puedes iniciar sesión.');
   }
   async function consultarCorreo(opciones={}){
@@ -5254,13 +5271,14 @@ async function descargarConstanciaPDF(r, btn){
     finally{btnRestartRegister.disabled=false;}
   });
 
-  function validarRegistro(correo, suministro, pass, pass2){
+  function validarRegistro(correo, suministro, dni, pass, pass2){
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)){
       return 'Ingresa un correo electrónico válido.';
     }
     if(!/^\d{9}$/.test(suministro)){
       return 'El número de suministro debe contener 9 dígitos.';
     }
+    if(!/^[0-9]{8}$/.test(dni)) return 'El DNI del titular debe contener 8 dígitos.';
     if(pass.length < 8){
       return 'La contraseña debe tener al menos 8 caracteres.';
     }
@@ -5284,10 +5302,11 @@ async function descargarConstanciaPDF(r, btn){
     e.preventDefault();
     const correo = regCorreo.value.trim();
     const suministro = regSuministro.value.trim();
+    const dni = regDni.value;
     const pass = regPass.value;
     const pass2 = regPass2.value;
     regError.classList.remove('show');
-    const msg = validarRegistro(correo, suministro, pass, pass2);
+    const msg = validarRegistro(correo, suministro, dni, pass, pass2);
     if(msg){
       showRegError(msg);
       return;
@@ -5314,18 +5333,22 @@ async function descargarConstanciaPDF(r, btn){
           solicitud_id:registroPendiente.id,
           correo: correo,
           numero_suministro: suministro,
-          password: pass
+          dni,
+          password: pass,
+          password_confirmacion: pass2
         })
       })), _hmEpoch);
       const data = await conSesion(() => (resp.json().catch(()=>null)), _hmEpoch);
       if(registroVersion!==verificacionVersion)return;
       if(resp.status>=500 || (resp.ok && (!data || data.estado!=='pendiente')))throw new Error('Respuesta no confirmada.');
       if(!resp.ok || !data || data.estado !== 'pendiente' || !data.registro_id){
+        await limpiarVerificacion();
         showRegError('' + ((data && data.mensaje) || 'No se pudo crear la cuenta. Inténtalo nuevamente.'));
         btnRegister.disabled = false;
         btnRegisterText.textContent = 'Crear cuenta';
         return;
       }
+      regDni.value = '';
       regPass.value = '';
       regPass2.value = '';
       btnRegister.disabled = false;
@@ -5335,7 +5358,7 @@ async function descargarConstanciaPDF(r, btn){
       if(esAbortado(err) || _hmEpoch!==sesionCliente.generation() || registroVersion!==verificacionVersion)return;
       console.error('No se pudo confirmar la solicitud de registro.');
       if(solicitudEnviada && registroPendiente){
-        regPass.value='';regPass2.value='';mostrarVerificacion();iniciarConsultaCorreo();
+        regDni.value='';regPass.value='';regPass2.value='';mostrarVerificacion();iniciarConsultaCorreo();
       }else showRegError(err.name==='TimeoutError' || err instanceof TypeError?'No se pudo conectar para comprobar el registro. Inténtalo nuevamente.':err.message);
       btnRegister.disabled = false;
       btnRegisterText.textContent = 'Crear cuenta';
@@ -5354,11 +5377,16 @@ async function descargarConstanciaPDF(r, btn){
     e.preventDefault();
     if(loading) return;
     const sup = inpSupply.value.trim();
+    const dni = inpDni.value;
     const pwd = inpPass.value;
     formError.classList.remove('show');
     if(!/^\d{9}$/.test(sup)){
       showError('El número de suministro debe contener 9 dígitos.');
       inpSupply.focus(); return;
+    }
+    if(!/^[0-9]{8}$/.test(dni)){
+      showError('El DNI del titular debe contener 8 dígitos.');
+      inpDni.focus(); return;
     }
     if(pwd.length < 4){
       showError('La contraseña debe tener al menos 4 caracteres.');
@@ -5378,6 +5406,7 @@ async function descargarConstanciaPDF(r, btn){
         },
         body: JSON.stringify({
           numero_suministro: sup,
+          dni,
           password: pwd
         })
       })), _hmEpoch);
@@ -5385,7 +5414,7 @@ async function descargarConstanciaPDF(r, btn){
       if(resp.status === 401){
         try{ await conSesion(() => (resp.json()), _hmEpoch); }catch(e){
       if(esAbortado(e) || _hmEpoch!==sesionCliente.generation())return;}
-        showError('Número de suministro o contraseña incorrectos.');
+        showError('Datos de acceso incorrectos.');
         btnLogin.disabled = false;
         btnLoginText.textContent = 'Iniciar sesión';
         return;
@@ -5427,6 +5456,8 @@ async function descargarConstanciaPDF(r, btn){
       const establecimiento=guardarSesion(authData.token, authData.usuario.rol);
       _hmEpoch=sesionCliente.generation();
       await conSesion(()=>establecimiento,_hmEpoch);
+      inpDni.value = '';
+      inpPass.value = '';
       clearToasts();
       clienteCorreo=authData.usuario.correo || '';
       _hmEpoch = sesionCliente.generation();

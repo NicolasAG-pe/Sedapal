@@ -99,8 +99,9 @@ test('Render y Gateway usan login oficial y solo el canario llega al transporte 
     for (let i = 0; i < 10; i++) assert.equal((await post(turn, second.token)).mode, 'simulated');
     const renewed = jwt.sign({ ...jwt.decode(second.token), jti: randomUUID() }, process.env.AUTH_TOKEN_SECRET);
     assert.equal((await post(turn, renewed, 429)).code, 'CHAT_RATE_LIMIT');
-    await ctx.db.query("UPDATE usuarios SET rol='admin' WHERE id_usuario=$1", [first.usuario.id_usuario]);
-    const admin = (await ctx.request('login', ctx.registro(711), 200)).data;
+    const { adminAccess, loginAdmin } = require('./admin-access-fixture.cjs');
+    const access = await adminAccess(ctx.db, first.usuario.id_usuario);
+    const admin = await loginAdmin(ctx.request, access, ctx.registro(711).password);
     assert.equal((await post(turn, admin.token, 403)).code, 'CHAT_AUTH_REQUIRED');
     await ctx.db.query('UPDATE usuarios SET activo=FALSE WHERE id_usuario=$1', [second.usuario.id_usuario]);
     assert.equal((await post(turn, second.token, 403)).code, 'CHAT_AUTH_REQUIRED');

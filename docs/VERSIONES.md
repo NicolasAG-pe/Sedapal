@@ -1,14 +1,9 @@
 # Versiones y releases de las herramientas
 
-Registro de las versiones con las que se construye y se ejecuta Hidro-Mejora 1.2.0.
-Observado el **2026-11-11** sobre `main` con la app levantada en Docker Compose.
-Este documento es descriptivo: **no cambia versiones de la aplicación ni del stack**
-para conservar la compatibilidad del repositorio.
+La aplicación usa el versionado de la [candidata local](../README.md#estado-actual-y-limitaciones). Las versiones resueltas de contenedores y herramientas corresponden a la observación del **2026-11-11** en `main`.
 
 ## Regla de compatibilidad
 
-- Los manifiestos npm (raíz y `Backend/`) siguen en **1.0.0**; Android declara
-  **1.2.0 / versionCode 6**. No se modifican aquí.
 - Varias imágenes usan etiquetas flotantes (`node:22-alpine`, `nginx:stable-alpine`,
   `debian:bookworm-slim`, `postgres:18`). Se documenta la versión resuelta observada;
   puede cambiar al reconstruir sin tocar el código. Fijar digests queda fuera de
@@ -20,7 +15,7 @@ para conservar la compatibilidad del repositorio.
 
 | Servicio | Imagen / base | Versión resuelta | Fuente |
 |---|---|---|---|
-| `web` (cliente) | `debian:bookworm-slim` + nginx del sistema | nginx **1.22.1** | [Dockerfile](../Frontend/Dockerfile) |
+| `web` (cliente) | `nginx:stable-alpine` (fuente actual) | nginx **1.22.1** (imagen anterior) | [Dockerfile](../Frontend/Dockerfile) |
 | `admin` (panel) | `nginx:stable-alpine` | nginx **1.30.6** | [Dockerfile](../Admin/Dockerfile) |
 | `backend` (API) | `node:22-alpine` | Node **22.23.4** | [Dockerfile](../Backend/Dockerfile) |
 | `db` (datos) | `postgres:18` | PostgreSQL **18.6** (Debian 13) | [compose](../compose.yaml) |
@@ -93,7 +88,7 @@ grep distributionUrl android/gradle/wrapper/gradle-wrapper.properties
 grep -n "compileSdk\|targetSdk\|minSdk" android/variables.gradle
 
 # Estructura y puertos de Compose
-docker compose config
+docker compose config --quiet
 ```
 
 ## Referencias oficiales de release

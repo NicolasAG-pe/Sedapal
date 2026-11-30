@@ -1,6 +1,6 @@
 # Android y Capacitor
 
-> Estado documental DOC-01 (2026-11-05): el fuente android/app/build.gradle declara **1.2.0 / versionCode 6**. Las menciones a1.0.0,1.1.0 y otras candidatas inferiores son antecedentes con alcance propio, no la versión actual del fuente ni confirmación de una publicación reciente. No se compiló, firmó ni publicó APK en este avance. [Pruebas actuales](TESTING.md) y [SDD](SDD-RPI.md).
+> Candidata local 1.3.0, versionCode 11. Las versiones citadas en las evidencias anteriores corresponden a sus respectivas compilaciones.
 
 
 Referencia histórica de configuración **v1.0.0**, con diferencias posteriores; contrastar valores actuales en [capacitor.config.js](../capacitor.config.js), [Gradle app](../android/app/build.gradle), [variables Gradle](../android/variables.gradle) y [manifiesto](../android/app/src/main/AndroidManifest.xml).
@@ -82,11 +82,27 @@ REST mantiene los datos de Neon mediante Render. Socket.IO usa la misma base pú
 - **Atrás:** cierra modal, menú o minimiza HidroBot; durante tutorial conserva el recorrido. Desde una sección secundaria vuelve a Inicio; desde Inicio/login permite salir con App. No produce un segundo logout implícito.
 - **Pantalla:** márgenes edge-to-edge automáticos en Capacitor, estilos con safe areas y viewport móvil; icono y splash propios locales. El manifiesto admite cambios de orientación/configuración sin recrear toda la navegación.
 
-## Debug y release
+## Debug, Lab y release
 
-Debug sirve para pruebas locales o contra producción, según el runtime generado; no garantiza por sí mismo una API de producción. Release usa firma permanente externa, certificado comprobado y `debuggable=false`; mantiene `minifyEnabled=false`.
+| Variante | Paquete | API y datos |
+|---|---|---|
+| Release | `pe.edu.hidromejora.app` | API oficial HTTPS, certificado permanente y WebView HTTPS. |
+| Lab | `pe.edu.hidromejora.app.lab` | `http://127.0.0.1:8280` por ADB y SSH, firma local de desarrollo y datos separados. Utiliza Android 7 o posterior. |
+| Debug | `pe.edu.hidromejora.app` | Desarrollo con origen local configurado. La firma de desarrollo impide actualizar la release instalada. |
 
-Una debug no actualiza una release ni viceversa si difieren los certificados. Las reglas de transición, compilación release, actualización futura y respaldo se encuentran únicamente en [ANDROID-RELEASE](ANDROID-RELEASE.md).
+Las dos APK de entrega se compilan con Node.js 22, JDK 21 y el SDK del proyecto. Para Release, prepara el archivo de firma privada según [ANDROID-RELEASE](ANDROID-RELEASE.md). Usa dos copias limpias si necesitas ejecutar ambas compilaciones en paralelo. `cap:sync` genera los recursos comunes y Gradle valida que coincidan con el destino antes de empaquetar.
+
+```bash
+npm ci
+npm run android:release
+# Después de terminar Release, sincroniza y compila Lab.
+API_BASE_URL=http://127.0.0.1:8280 npm run cap:sync
+npm run android:gradle -- :app:assembleLab :app:testLabUnitTest :app:lintLab
+```
+
+Release sale en `artifacts/android/`. Lab sale en `outputs/apk/lab/` bajo la carpeta de compilación anunciada por Gradle, o bajo el directorio indicado con `-PhidroBuildDir`. Para instalar y conectar Lab al Ubuntu del aula, sigue la [guía de Ubuntu](UBUNTU.md#5-conectar-web-panel-y-android).
+
+El respaldo en nube y la transferencia de datos entre dispositivos quedan desactivados. Las reglas cubren Android 6–11 y Android 12 en adelante. La sesión, el estado de registro y push se almacenan cifrados en `noBackupFilesDir` con claves no exportables de Android Keystore. Las contraseñas y el DNI se usan durante la autenticación y la sesión restaurada requiere confirmación del servidor. Tras cambiar de teléfono, inicia sesión de nuevo. [Respaldo en Android](https://developer.android.com/identity/data/autobackup) · [Seguridad de red](https://developer.android.com/privacy-and-security/security-config).
 
 ## Validación
 

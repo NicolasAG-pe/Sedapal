@@ -9,10 +9,12 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { fork } = require('node:child_process');
+const { coverageEnv } = require('./child-coverage.cjs');
 const path = require('node:path');
 const net = require('node:net');
 const jwt = require('jsonwebtoken');
 const OTPAuth = require('otpauth');
+const { fixtureEnv, authorizeSupply, dniFor } = require('./supply-ownership-fixture.cjs');
 const { nuevaBase, sql } = require('./email-schema.cjs');
 const { crearProcesadorOutbox } = require('../email-outbox');
 const { crearRemitente } = require('../resend-mail');
@@ -30,7 +32,7 @@ for (const integrated of [false, true]) test(integrated
     const db = await (async () => {
         const { pool: base, connection } = await nuevaBase('ms_auth');
         await base.query(sql('init.sql'));
-        for (const migracion of ['003_verificacion_correo.sql', '006_correo_outbox.sql', '007_usuario_2fa.sql', '011_recuperacion_clave.sql']) {
+        for (const migracion of ['003_verificacion_correo.sql', '006_correo_outbox.sql', '007_usuario_2fa.sql', '011_recuperacion_clave.sql', '016_padron_titularidad.sql', '017_acceso_administrativo.sql']) {
             await base.query(sql('migrations/' + migracion));
             await base.query(sql('migrations/' + migracion)); // repetible
         }
@@ -50,7 +52,7 @@ for (const integrated of [false, true]) test(integrated
     await new Promise(resolve => reservation.listen(0, '127.0.0.1', resolve));
     const puerto = reservation.address().port;
     await new Promise(resolve => reservation.close(resolve));
-    const ambiente = () => ({ PATH: process.env.PATH, NODE_ENV: 'test', PORT: String(puerto),
+    const ambiente = () => ({ ...fixtureEnv, ...coverageEnv(), PATH: process.env.PATH, NODE_ENV: 'test', PORT: String(puerto),
         DATABASE_URL: `postgresql://hm_fixture:fixture-only-not-production@127.0.0.1:${db.connection.port}/${db.connection.database}`,
         EMAIL_REGISTRATION_ENABLED: '1', RESEND_FROM: 'correo@example.invalid', TOTP_ENROLLMENT_ENABLED: '1',
         ...(integrated ? { PASSWORD_RECOVERY_ENABLED: '1' } : {}), ...secretos });
@@ -87,7 +89,8 @@ for (const integrated of [false, true]) test(integrated
     assert.equal((await (await fetch(authBase + '/ready')).json()).auth_contract, 'hidro-auth-2fa-v2');
 
     // Registro OTP: el servicio solo encola; nadie envía desde el proceso del servicio
-    const cuenta = { correo: 'cliente800@example.invalid', numero_suministro: '900800800', password: 'FixtureAuth123' };
+    const cuenta = { correo: 'cliente800@example.invalid', numero_suministro: '900800800', password: 'FixtureAuth123', password_confirmacion: 'FixtureAuth123', dni: dniFor('900800800') };
+    await authorizeSupply(db.pool, cuenta.numero_suministro);
     const alta = await request('/api/auth/register', { metodo: 'POST', contrato: 'otp-outbox-v1',
         cuerpo: { ...cuenta, solicitud_id: crypto.randomUUID() } });
     assert.equal(alta.res.status, 202, JSON.stringify(alta.data));
@@ -122,7 +125,7 @@ for (const integrated of [false, true]) test(integrated
     const perfil = await request('/api/me/perfil', { token });
     assert.equal(perfil.res.status, 200);
     assert.equal(perfil.data.numero_suministro, cuenta.numero_suministro);
-    const login = await request('/api/auth/login', { metodo: 'POST', cuerpo: { numero_suministro: cuenta.numero_suministro, password: cuenta.password } });
+    const login = await request('/api/auth/login', { metodo: 'POST', cuerpo: { numero_suministro: cuenta.numero_suministro, dni: cuenta.dni, password: cuenta.password } });
     assert.equal(login.res.status, 200);
 
     // Contrato interno: introspección del Bearer original
@@ -146,7 +149,7 @@ for (const integrated of [false, true]) test(integrated
         await integration.business({ request, token, idUsuario, suministro: cuenta.numero_suministro });
         await integration.recovery({ request, cuenta, token });
         cuenta.password = 'FixtureRecovered123';
-        token = (await request('/api/auth/login', { metodo: 'POST', cuerpo: { numero_suministro: cuenta.numero_suministro, password: cuenta.password } })).data.token;
+        token = (await request('/api/auth/login', { metodo: 'POST', cuerpo: { numero_suministro: cuenta.numero_suministro, dni: cuenta.dni, password: cuenta.password } })).data.token;
         await integration.connect(token);
     }
     // Cambio de contraseña transaccional; el trigger revocar_credenciales (011)
@@ -156,7 +159,7 @@ for (const integrated of [false, true]) test(integrated
     assert.equal(cambio.res.status, 200, JSON.stringify(cambio.data));
     if (integration) await integration.disconnected();
     assert.equal((await request('/api/auth/session', { token })).res.status, 401);
-    const relanzamiento = await request('/api/auth/login', { metodo: 'POST', cuerpo: { numero_suministro: cuenta.numero_suministro, password: 'NuevaClave456' } });
+    const relanzamiento = await request('/api/auth/login', { metodo: 'POST', cuerpo: { numero_suministro: cuenta.numero_suministro, dni: cuenta.dni, password: 'NuevaClave456' } });
     assert.equal(relanzamiento.res.status, 200);
     const tokenRenovado = relanzamiento.data.token;
     const fallido = await request('/api/auth/change-password', { metodo: 'POST', token: tokenRenovado,
@@ -178,7 +181,7 @@ for (const integrated of [false, true]) test(integrated
     const tokenTras2fa = confirmado.data.token;
     assert.equal((await request('/api/auth/session', { token: tokenRenovado })).res.status, 401); // versión MFA cambió
     assert.equal((await request('/api/auth/session', { token: tokenTras2fa })).res.status, 200);
-    const desafio = await request('/api/auth/login', { metodo: 'POST', cuerpo: { numero_suministro: cuenta.numero_suministro, password: 'NuevaClave456' } });
+    const desafio = await request('/api/auth/login', { metodo: 'POST', cuerpo: { numero_suministro: cuenta.numero_suministro, dni: cuenta.dni, password: 'NuevaClave456' } });
     assert.equal(desafio.res.status, 202);
     // Código del paso siguiente: el paso usado en confirm no puede repetirse
     const codigoSegundo = new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secretoTotp) }).generate({ timestamp: Date.now() + 30000 });
@@ -195,9 +198,15 @@ for (const integrated of [false, true]) test(integrated
         `INSERT INTO usuarios(correo,clave_hash,rol,activo) VALUES ($1,$2,'admin',true) RETURNING id_usuario`,
         [adminCorreo, hashFixture('AdminFixture123')]);
     await db.pool.query('INSERT INTO suministros(numero_suministro,id_usuario) VALUES ($1,$2)', ['900800999', admin.id_usuario]);
-    const loginAdmin = await request('/api/auth/login', { metodo: 'POST', cuerpo: { numero_suministro: '900800999', password: 'AdminFixture123' }, ipFija: '198.51.100.7' });
-    assert.equal(loginAdmin.res.status, 200);
-    const adminToken = loginAdmin.data.token;
+    const { adminAccess } = require('./admin-access-fixture.cjs');
+    const adminData = await adminAccess(db.pool, admin.id_usuario, ambiente());
+    const loginAdmin = await request('/api/auth/admin/login', { metodo: 'POST', cuerpo: { codigo_admin: adminData.codigo_admin, password: 'AdminFixture123' }, ipFija: '198.51.100.7' });
+    assert.equal(loginAdmin.res.status, 202);
+    const adminSecond = await request('/api/auth/2fa/login', { metodo: 'POST', cuerpo: {
+        desafio: loginAdmin.data.desafio, codigo: adminData.codes[0]
+    }, ipFija: '198.51.100.7' });
+    assert.equal(adminSecond.res.status, 200);
+    const adminToken = adminSecond.data.token;
     if (integration) {
         assert.equal((await request('/api/admin/recibos', { token: adminToken })).res.status, 200);
         await integration.connect(tokenTras2fa);
@@ -225,7 +234,7 @@ for (const integrated of [false, true]) test(integrated
     assert.equal((await (await fetch(authBase + '/ready')).json()).status, 'ok');
     assert.equal((await request('/api/auth/session', { token: tokenTras2fa, ipFija: '198.51.100.9' })).res.status, 403);
     assert.equal(await introspector(tokenTras2fa), null);
-    assert.equal((await request('/api/auth/login', { metodo: 'POST', cuerpo: { numero_suministro: cuenta.numero_suministro, password: 'NuevaClave456' }, ipFija: '198.51.100.11' })).res.status, 403);
+    assert.equal((await request('/api/auth/login', { metodo: 'POST', cuerpo: { numero_suministro: cuenta.numero_suministro, dni: cuenta.dni, password: 'NuevaClave456' }, ipFija: '198.51.100.11' })).res.status, 403);
     for (const valor of [token, tokenRenovado, tokenTras2fa, codigo, codigoTotp, codigoSegundo, cuenta.password, 'NuevaClave456', cuenta.correo,
         secretos.AUTH_TOKEN_SECRET, secretos.EMAIL_OUTBOX_KEY, secretos.EMAIL_OTP_SECRET, secretos.AUTH_INTERNAL_SECRET, secretos.TOTP_ENCRYPTION_KEY]) {
         assert.equal(logs.includes(valor), false, 'Los logs no deben contener secretos ni credenciales.');

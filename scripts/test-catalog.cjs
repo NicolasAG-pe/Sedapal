@@ -17,9 +17,9 @@ const groups = {
         'scripts/test/test-catalog.test.cjs', 'scripts/test/firebase-lab.cjs', 'scripts/test/firebase-release.cjs', 'scripts/test/test-runner.test.cjs'
     ],
     contract: ['Backend/test/services-routing.test.cjs', 'Backend/test/conversation.test.cjs', 'Backend/test/groq-cloud.test.cjs', 'Backend/test/groq-chain.test.cjs', 'scripts/test/public-api-config.test.js', 'scripts/test/android-upgrade.test.cjs', 'scripts/test/client-packaging.test.cjs'],
-    integration: ['Backend/test/conversation-production.cjs', 'Backend/test/auth-service-postgres.cjs', 'Backend/test/notifications-postgres.cjs', 'Backend/test/receipt-profile-compat.cjs', 'Backend/test/payment-production-compat.cjs',
+    integration: ['Backend/test/admin-provisioning.cjs', 'Backend/test/two-factor-admin.cjs', 'Backend/test/android-session.cjs', 'Backend/test/conversation-production.cjs', 'Backend/test/auth-service-postgres.cjs', 'Backend/test/notifications-postgres.cjs', 'Backend/test/receipt-profile-compat.cjs', 'Backend/test/payment-production-compat.cjs',
         'Backend/test/quality-migrations.cjs', 'Backend/test/receipt-concurrency.cjs', 'Backend/test/receipt-schema.cjs',
-        'Backend/test/gmail-roles-local.cjs', 'Backend/test/pagos-sin-piloto.cjs', 'Backend/test/two-factor.cjs', 'Backend/test/incident-tracking.cjs'],
+        'Backend/test/gmail-roles-local.cjs', 'Backend/test/pagos-sin-piloto.cjs', 'Backend/test/two-factor.cjs', 'Backend/test/incident-tracking.cjs', 'Backend/test/supply-ownership-postgres.cjs', 'Backend/test/operational-routes-postgres.cjs', 'Backend/test/service-runtime-postgres.cjs'],
     e2e: ['scripts/test/client-packaging-browser.cjs']
 };
 function files() {
@@ -105,7 +105,7 @@ function markdown(data) {
         data.entries.length + ' archivos (incluye helpers). Duplicados exactos: ' + data.exactDuplicates.length + '. Sin entrada npm histórica directa: ' + data.noDirectLegacyNpm.length + '. Ver JSON para imports, variables, referencias y scripts. Los hashes detectan deriva de contenido.\n\n' +
         '| Archivo | Tipo | Grupo nuevo | Requisitos | Riesgo |\n|---|---|---|---|---|\n' +
         data.entries.map(e => '| `' + e.path + '` | ' + e.type + ' | ' + (e.group || 'fuera por defecto') + ' | ' + e.requirements.join(', ') + ' | ' + e.risk + ' |').join('\n') +
-        '\n\nAlias conservado: yape-pilot-flow → payment-audit-flow. Solapamientos de scripts y referencias sin entrada directa se detallan en JSON; no se consideran helpers huérfanos automáticamente. Las pruebas manuales/dispositivo y live no se incluyen en npm test ni CI mínimo. No se eliminó ni reescribió ninguna prueba previa.\n';
+        '\n\nAlias conservado: yape-pilot-flow → payment-audit-flow. Solapamientos de scripts y referencias sin entrada directa se detallan en JSON; no se consideran helpers huérfanos automáticamente. Las pruebas manuales/dispositivo y live no se incluyen en npm test ni CI mínimo. El inventario refleja los fixtures y las pruebas de cada avance.\n';
 }
 function check() {
     const expected = JSON.stringify(inventory(), null, 2) + '\n';

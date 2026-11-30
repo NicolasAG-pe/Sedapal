@@ -2,6 +2,7 @@ FROM node:22-alpine
 
 WORKDIR /app
 
+COPY supply-ownership.js supply-login.js supply-admin.js ./
 COPY package.json package-lock.json ./
 
 RUN npm ci --omit=dev
@@ -11,11 +12,7 @@ COPY password-recovery.js password-recovery-crypto.js password-recovery-worker.j
 COPY workers/ ./workers/
 COPY notification-transport.js ./
 COPY auth-gateway.cjs admin-date-validation.js ./
-COPY services/conversation/ ./services/conversation/
-COPY services/auth/reporting.cjs ./services/auth/
-COPY services/billing/routes.cjs ./services/billing/
-COPY services/operations/routes.cjs ./services/operations/
-COPY services/notifications/routes.cjs ./services/notifications/
+COPY services/ ./services/
 
 EXPOSE 3000
 

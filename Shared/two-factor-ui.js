@@ -1,7 +1,7 @@
 /* Solo estado efímero en memoria/DOM. Nunca Preferences, archivos ni WebStorage. */
 (function(global){
   'use strict';
-  global.createHMTwoFactorUI=function({session,apiFetch,showLogin,showChallenge,authenticated,showProfile}){
+  global.createHMTwoFactorUI=function({session,apiFetch,showLogin,showChallenge,authenticated,showProfile,requireFactor=false}){
     const el=id=>document.getElementById('two-factor-'+id);
     let pending=null,active=false,busy=false,generation=0,timer,rotation=null;
     function hidePrivate(){
@@ -40,7 +40,9 @@
       if(!res.ok)throw new Error(data.mensaje || 'No se pudo verificar el código.');
       return data;
     }
-    async function run(errorId,task){
+    // Los manejadores de eventos no esperan la tarea: run() la ejecuta y atiende cualquier rechazo.
+    function run(errorId,task){execute(errorId,task).catch(error=>console.error('Verificación en dos pasos',error));}
+    async function execute(errorId,task){
       if(busy)return;busy=true;const epoch=generation;el(errorId).textContent='';
       const region=el(errorId==='login-error'?'login':'controls');region.setAttribute('aria-busy','true');
       for(const b of document.querySelectorAll('#two-factor-login button,#two-factor-controls button'))b.disabled=true;
@@ -48,7 +50,7 @@
       finally{if(epoch===generation){busy=false;region.removeAttribute('aria-busy');for(const b of document.querySelectorAll('#two-factor-login button,#two-factor-controls button'))b.disabled=false;}}
     }
     function render(){
-      el('existing').hidden=!active;el('setup').hidden=active;el('recovery').hidden=!active;el('disable').hidden=!active;
+      el('existing').hidden=!active;el('setup').hidden=active;el('recovery').hidden=!active;el('disable').hidden=!active||requireFactor;
     }
     async function load(){
       const epoch=generation;

@@ -10,6 +10,9 @@ const { Pool } = require("pg");
 const { obtenerConfiguracion } = require('./config');
 const { obtenerConfigCorreo } = require('./email-provider');
 const { obtenerClaveOutbox } = require('./outbox-crypto');
+const { createSupplyOwnership, protectAuthJson } = require('./supply-ownership');
+const { registerSupplyLogin } = require('./supply-login');
+const { registerSupplyAdmin } = require('./supply-admin');
 const { crearRegistroCorreo, registrarRutasCorreo } = require('./email-registration');
 const { crearDosFactores, permiteSesion } = require('./two-factor');
 const { AUTH_CONTRACT } = require('./auth-contract');
@@ -60,10 +63,12 @@ app.use(cors({
 const authGateway = require('./auth-gateway.cjs');
 const authGatewayConfig = authGateway.configuration(process.env);
 const { createOfficialConversation } = require('./services/conversation/production.cjs');
+const { registerSessionRestore, registerTwoFactorRoutes, sessionIssuer, registerSupplyLocation } = require('./services/auth/account-routes.cjs');
 app.use(createOfficialConversation({ authenticate: autenticarSesion, authOrigin: authGatewayConfig?.origin }));
 
 // Límite acotado: fotografías de incidencias hasta 2 MB + overhead base64.
 app.use(express.json({ limit: '3mb' }));
+app.use(protectAuthJson);
 
 // Opt-in de laboratorio: conserva la entrada /api existente para web y Android.
 app.use(authGateway.createGateway(authGatewayConfig, { afterMutation: reconciliarSocketsAuth }));
@@ -362,7 +367,8 @@ function respuestaSesion(fila) {
 const dosFactores = crearDosFactores({ pool, verificarClave, emitirSesion: respuestaSesion,
     cerrarSockets: id => { if (ioTiempoReal) ioTiempoReal.in(['usuario:' + Number(id),'auth-revocacion:'+Number(id)]).disconnectSockets(true); } });
 
-const passwordRecovery = createPasswordRecovery({pool,hashPassword:generarClaveHash,verifyPassword:verificarClave,
+const ownership = createSupplyOwnership();
+const passwordRecovery = createPasswordRecovery({pool,ownership,hashPassword:generarClaveHash,verifyPassword:verificarClave,
     verifyFactor:(...args)=>dosFactores.verifyPasswordRecovery(...args),closeSockets:id=>desconectarSocketsDeUsuario(id,'credenciales')});
 registerPasswordRecovery(app,passwordRecovery,{requestLimit:limitadorGenerico(10,15),verifyLimit:limitadorGenerico(30,15),completeLimit:limitadorGenerico(10,15)});
 
@@ -413,7 +419,8 @@ async function autenticarSesion(autorizacion, queryTimeout){
         id_suministro: fila.id_suministro,
         numero_suministro: fila.numero_suministro,
         rol: fila.rol,
-        mfa_version: fila.mfa_version
+        mfa_version: fila.mfa_version,
+        mfa_verified: fila.mfa_activo
     } };
 }
 
@@ -452,122 +459,17 @@ function requiereAdmin(req, res, next){
 // AUTENTICACIÓN DE USUARIO POR SUMINISTRO
 // ==========================================
 
-app.post("/api/auth/login", limiteLogin, async (req, res) => {
-    res.set('Cache-Control','no-store');
-    try {
-        const { numero_suministro, password } = req.body || {};
-
-        if (!/^\d{9}$/.test(String(numero_suministro || ''))) {
-            return res.status(400).json({
-                estado: "error",
-                mensaje: "El número de suministro debe contener 9 dígitos."
-            });
-        }
-
-        if (typeof password !== 'string' || password.length < 4 || password.length > 128) {
-            return res.status(401).json({
-                estado: "error",
-                mensaje: "Número de suministro o contraseña incorrectos."
-            });
-        }
-
-        const consulta = `
-            SELECT
-              u.id_usuario,
-              u.correo,
-              u.clave_hash,
-              u.rol,
-              u.activo,
-              COALESCE(m.version,0) AS mfa_version,
-              COALESCE(m.activo,FALSE) AS mfa_activo,
-              s.id_suministro,
-              s.numero_suministro
-            FROM suministros s
-            JOIN usuarios u ON u.id_usuario = s.id_usuario
-            LEFT JOIN usuario_2fa m ON m.id_usuario=u.id_usuario
-            WHERE s.numero_suministro = $1
-            LIMIT 1;
-        `;
-
-        const resultado = await pool.query(consulta, [String(numero_suministro)]);
-
-        if (resultado.rowCount === 0) {
-            return res.status(401).json({
-                estado: "error",
-                mensaje: "Número de suministro o contraseña incorrectos."
-            });
-        }
-
-        const fila = resultado.rows[0];
-
-        if (fila.activo === false) {
-            return res.status(403).json({
-                estado: "error",
-                mensaje: "Esta cuenta no se encuentra habilitada."
-            });
-        }
-
-        if (!verificarClave(password, fila.clave_hash)) {
-            return res.status(401).json({
-                estado: "error",
-                mensaje: "Número de suministro o contraseña incorrectos."
-            });
-        }
-
-        if (fila.mfa_activo) {
-            const challenge = await dosFactores.challenge(fila);
-            if (challenge.error) return res.status(challenge.error.status).json({ estado: 'error', mensaje: challenge.error.mensaje });
-            return res.set('Cache-Control','no-store').status(202).json(challenge);
-        }
-
-        return res.status(200).json({
-            estado: "ok",
-            token: generarTokenAcceso(fila),
-            usuario: {
-                id_usuario: fila.id_usuario,
-                correo: fila.correo,
-                rol: fila.rol
-            },
-            suministro: {
-                id_suministro: fila.id_suministro,
-                numero_suministro: fila.numero_suministro
-            }
-        });
-
-    } catch (error) {
-        console.error('Fallo interno de inicio de sesión.');
-
-        return res.status(500).json({
-            estado: "error",
-            mensaje: "Error interno del servidor."
-        });
-    }
-});
+registerSupplyLogin(app, { pool, ownership, limit: limiteLogin, adminLimit: limitadorGenerico(10, 15),
+    verifyPassword: verificarClave, twoFactor: dosFactores, session: respuestaSesion });
+registerSupplyAdmin(app, { pool, ownership, authorize: requiereAdmin, limit: limitadorGenerico(60, 15),
+    closeSockets: id => desconectarSocketsDeUsuario(id, 'titularidad') });
 
 
-// Restauración Android: verifica JWT y estado/rol actuales mediante requiereAuth.
-// No emite tokens nuevos ni amplía sus ocho horas de vigencia.
-app.get('/api/auth/session', (req, res, next) => {
-    res.set('Cache-Control', 'no-store');
-    next();
-}, requiereAuth, async (req, res) => {
-    if (req.user.rol !== 'usuario' || !req.user.numero_suministro) {
-        return res.status(403).json({ estado: 'error', mensaje: 'Acceso denegado.' });
-    }
-    try {
-        const result = await pool.query('SELECT correo FROM usuarios WHERE id_usuario=$1', [req.user.id_usuario]);
-        if (!result.rowCount) return res.status(403).json({ estado: 'error', mensaje: 'Acceso denegado.' });
-        return res.json({ estado: 'ok', usuario: { id_usuario: req.user.id_usuario, rol: req.user.rol, correo: result.rows[0].correo },
-            suministro: { id_suministro: req.user.id_suministro, numero_suministro: req.user.numero_suministro } });
-    } catch (_) {
-        return res.status(500).json({ estado: 'error', mensaje: 'No se pudo comprobar la sesión.' });
-    }
-});
+registerSessionRestore(app, { pool, requiereAuth });
 
 // ==========================================
 // REGISTRO DE USUARIO + SUMINISTRO
-// Prototipo académico: el suministro informado por
-// el usuario no se valida contra sistemas oficiales.
+// Se valida la titularidad en el padrón antes de vincular el suministro.
 // ==========================================
 
 let configCorreo = null;
@@ -576,48 +478,17 @@ try {
     if (config) configCorreo = { ...config, key: obtenerClaveOutbox() };
 }
 catch (_) { console.error('Configuración de correo inválida; registro deshabilitado.'); }
-const registroCorreo = crearRegistroCorreo({ pool, key: configCorreo && configCorreo.key, from: configCorreo && configCorreo.from,
+const registroCorreo = crearRegistroCorreo({ pool, ownership, key: configCorreo && configCorreo.key, from: configCorreo && configCorreo.from,
     proveedor: configCorreo?.provider || 'resend',
     secreto: configCorreo && configCorreo.secreto, generarClaveHash, verificarClave,
     correoPermitido: process.env.EMAIL_REGISTRATION_ALLOWED_EMAIL || null,
     altasHabilitadas: process.env.EMAIL_REGISTRATION_ENABLED === '1',
-    emitirSesion: async ({ id_usuario, numero_suministro }) => {
-        const { rows: [fila] } = await pool.query(`SELECT u.id_usuario,u.correo,u.rol,u.activo,s.id_suministro,s.numero_suministro
-            FROM usuarios u JOIN suministros s ON s.id_usuario=u.id_usuario
-            WHERE u.id_usuario=$1 AND s.numero_suministro=$2`, [id_usuario, numero_suministro]);
-        if (!fila || fila.activo !== true || fila.rol !== 'usuario') return null;
-        return { token: generarTokenAcceso(fila),
-            usuario: { id_usuario: fila.id_usuario, correo: fila.correo, rol: fila.rol },
-            suministro: { id_suministro: fila.id_suministro, numero_suministro: fila.numero_suministro } };
-    } });
+    emitirSesion: sessionIssuer(pool, generarTokenAcceso) });
 registrarRutasCorreo(app, registroCorreo, { registro: limiteRegistro,
     verificacion: limitadorGenerico(30, 15), reenvio: limitadorGenerico(10, 15), consulta: limitadorGenerico(240, 15) });
 
 
-// ==========================================
-// 2FA: desafíos opacos sin acceso a rutas JWT; operaciones de perfil autenticadas.
-for (const [ruta, action, autenticada] of [
-    ['login', 'login', false], ['setup', 'setup', true], ['confirm', 'confirm', true],
-    ['disable', 'disable', true], ['recovery', 'regenerate', true]
-]) {
-    const handlers = [limitadorGenerico(20, 15)];
-    if (autenticada) handlers.push(requiereAuth);
-    app.post('/api/auth/2fa/' + ruta, ...handlers, async (req, res) => {
-        res.set('Cache-Control','no-store');
-        if (autenticada && !['usuario','admin'].includes(req.user.rol)) return res.status(403).json({ estado: 'error', mensaje: 'Acceso denegado.' });
-        try {
-            const result = autenticada ? await dosFactores[action](req.user.id_usuario, req.body || {},req.user) : await dosFactores[action](req.body || {});
-            if (result.error) return res.status(result.error.status).json({ estado: 'error', mensaje: result.error.mensaje, ...(result.error.codigo?{codigo:result.error.codigo}:{}) });
-            return res.json(result);
-        } catch (_) { return res.status(503).json({ estado: 'error', mensaje: 'No se pudo completar la operación de seguridad. Reintenta más tarde.' }); }
-    });
-}
-app.get('/api/auth/2fa', requiereAuth, async (req, res) => {
-    res.set('Cache-Control','no-store');
-    if (!['usuario','admin'].includes(req.user.rol)) return res.status(403).json({ estado: 'error', mensaje: 'Acceso denegado.' });
-    try { return res.json(await dosFactores.status(req.user.id_usuario)); }
-    catch (_) { return res.status(503).json({ estado:'error',mensaje:'No se pudo consultar la seguridad de la cuenta.' }); }
-});
+registerTwoFactorRoutes(app, { requiereAuth, limitadorGenerico, dosFactores });
 
 // PERFIL DE USUARIO (solo datos no sensibles)
 // LEGACY: candidata a eliminar. Usar GET /api/me/perfil (JWT).
@@ -833,43 +704,8 @@ app.patch("/api/admin/usuarios/:id/estado", requiereAdmin, async (req, res) => {
     }
 });
 
-app.patch("/api/admin/suministros/:id/ubicacion", requiereAdmin, async (req, res) => {
-    try {
-        const idSuministro = Number(req.params.id);
-        if (!Number.isInteger(idSuministro) || idSuministro <= 0) {
-            return res.status(404).json({ estado: "error", mensaje: "Suministro no encontrado." });
-        }
-        let { distrito, zona } = req.body || {};
-        const normalizar = (v, max) => {
-            if (v === null || v === undefined) return null;
-            const s = String(v).trim();
-            if (s === '') return null;
-            if (s.length > max) return { error: true };
-            return s;
-        };
-        const dNorm = normalizar(distrito, 100);
-        const zNorm = normalizar(zona, 150);
-        if ((dNorm && dNorm.error) || (zNorm && zNorm.error)) {
-            return res.status(400).json({ estado: "error", mensaje: "Distrito (máx. 100) o zona (máx. 150) demasiado largos." });
-        }
-        const resultado = await pool.query(
-            `UPDATE suministros SET distrito = $1, zona = $2 WHERE id_suministro = $3
-             RETURNING id_suministro, numero_suministro, distrito, zona;`,
-            [dNorm, zNorm, idSuministro]
-        );
-        if (resultado.rowCount === 0) {
-            return res.status(404).json({ estado: "error", mensaje: "Suministro no encontrado." });
-        }
-        // Tiempo real: el cliente actualiza su perfil si está abierto.
-        emitirASuministro(idSuministro, 'perfil:actualizado', { id: idSuministro });
-        // No se copian cortes: el modelo dinámico por distrito/zona refleja
-        // automáticamente el cambio en la siguiente consulta/polling.
-        return res.json({ estado: "ok", suministro: resultado.rows[0] });
-    } catch (error) {
-        console.error(error);
-        return res.status(500).json({ estado: "error", mensaje: "Error interno del servidor." });
-    }
-});
+registerSupplyLocation(app, { pool, requiereAdmin,
+    notificarCambio: idSuministro => emitirASuministro(idSuministro, 'perfil:actualizado', { id: idSuministro }) });
 
 
 // ==========================================
@@ -935,7 +771,7 @@ if (require.main === module) {
         });
     };
     process.once('SIGTERM', shutdown); process.once('SIGINT', shutdown);
-    httpServer.listen(PORT, "0.0.0.0", () => {
+    httpServer.listen(PORT, process.env.HIDRO_API_BIND_HOST || "0.0.0.0", () => {
         console.log(`API Hidro Mejora ejecutándose en el puerto ${PORT}`);
     });
 }

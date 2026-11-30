@@ -4,6 +4,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { iniciar } = require('./email-api.cjs');
+const { adminAccess, loginAdmin } = require('./admin-access-fixture.cjs');
 let ctx, admin, user, other, supply, sequence = 0, hook;
 const releases = new Set();
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; };
@@ -79,8 +80,11 @@ before(async () => {
             VALUES ($1,$2,$3) RETURNING id_usuario`, [`receipt${n}@example.invalid`, hash, role]);
         const { rows: [s] } = await ctx.db.query(`INSERT INTO suministros(numero_suministro,id_usuario)
             VALUES ($1,$2) RETURNING id_suministro`, ['95000000' + n, u.id_usuario]);
+        if (role === 'admin') {
+            admin = (await loginAdmin(ctx.request, await adminAccess(ctx.db, u.id_usuario), password)).token;
+            continue;
+        }
         const token = (await ctx.request('login', { numero_suministro: '95000000' + n, password }, 200)).data.token;
-        if (n === 1) admin = token;
         if (n === 2) { user = token; supply = s.id_suministro; }
         if (n === 3) other = token;
     }

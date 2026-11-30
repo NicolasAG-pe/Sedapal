@@ -33,7 +33,7 @@ test('cada método y ruta pública del monolito tiene un propietario registrado 
     const actual = all.map(([method, path]) => method + ' ' + path);
     assert.equal(new Set(actual).size, actual.length);
     assert.deepEqual([...actual, 'get /api/health'].sort(), routes(oldApp).map(row => row.join(' ')).sort());
-    assert.equal(actual.length + 1, 75);
+    assert.equal(actual.length + 1, 80);
     for (const [, path, domain] of all) assert.equal(destination(path), domain, path);
     assert.equal(destination('/socket.io/'), 'realtime');
     assert.equal(destination('/internal/v1/email/deliver'), undefined);

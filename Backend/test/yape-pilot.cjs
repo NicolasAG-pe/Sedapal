@@ -8,8 +8,8 @@ async function req(method,url,token,data){const r=await fetch(ctx.base+url,{meth
 before(async()=>{
  ctx=await iniciar({databasePrefix:'yape_pilot'});fs.mkdirSync(path.resolve('artifacts/yape-piloto-120'),{recursive:true,mode:0o700});dir=fs.mkdtempSync(path.resolve('artifacts/yape-piloto-120/fixture-'));fs.chmodSync(dir,0o700);
  for(let i=0;i<3;i++){const a=ctx.registro(8800+i),q=(await ctx.request('register',a,202)).data,u=(await ctx.request('verify-email',ctx.verificar(q.registro_id,ctx.codigo(a.correo)),201)).data;
- if(i===1)await ctx.db.query("UPDATE usuarios SET rol='admin' WHERE id_usuario=$1",[u.usuario.id_usuario]);
- accounts.push({...u.suministro,id_usuario:u.usuario.id_usuario,token:(await ctx.request('login',{numero_suministro:a.numero_suministro,password:a.password},200)).data.token});}
+  const { adminAccess, loginAdmin } = require('./admin-access-fixture.cjs');
+ accounts.push({...u.suministro,id_usuario:u.usuario.id_usuario,token:(i===1 ? await loginAdmin(ctx.request, await adminAccess(ctx.db, u.usuario.id_usuario), a.password) : (await ctx.request('login', a, 200)).data).token});}
  const id=(await ctx.db.query("INSERT INTO recibos(id_suministro,periodo,fecha_emision,fecha_vencimiento,monto,consumo_m3,estado) VALUES($1,'Piloto sintético',CURRENT_DATE,CURRENT_DATE+7,1.00,0,'Pendiente') RETURNING id_recibo",[accounts[0].id_suministro])).rows[0].id_recibo;
  const qr=pngSeguro(await QRCode.toBuffer('HIDRO-MEJORA ENSAYO SIN CUENTA YAPE'));const qrFile=path.join(dir,'qr.png');fs.writeFileSync(qrFile,qr,{mode:0o600});
  p={version:1,id:crypto.randomUUID(),user_id:accounts[0].id_usuario,admin_id:accounts[1].id_usuario,receipt_id:id,synthetic:true,max_amount:'1.00',starts_at:new Date(Date.now()-60000).toISOString(),expires_at:new Date(Date.now()+3600000).toISOString(),qr_hash:fingerprint(qr)};

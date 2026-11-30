@@ -6,7 +6,7 @@ const { test } = require("node:test"),
   http = require("node:http");
 const {
     chromium,
-  } = require(process.env.HIDRO_PLAYWRIGHT_MODULE || "../../artifacts/vercel-validation/tools/node_modules/playwright"),
+  } = require(process.env.HIDRO_PLAYWRIGHT_MODULE || 'playwright'),
   { buildWeb } = require("../build-web");
 const root = path.resolve(__dirname, "../.."),
   out = process.env.HIDRO_TEST_ARTIFACT_DIR ? path.resolve(process.env.HIDRO_TEST_ARTIFACT_DIR) : path.join(root, "artifacts/seguimiento-incidencias-120"),
@@ -98,6 +98,7 @@ test(
       const url = "http://localhost:" + server.address().port;
       browser = await chromium.launch({
         headless: true,
+        executablePath: process.env.HIDRO_CHROMIUM_EXECUTABLE,
         args: ["--no-sandbox"],
       });
       const pc = await browser.newContext({
@@ -116,6 +117,7 @@ test(
       }
       await p.goto(url);
       await p.locator("#suministro").fill(c.accounts.client.numero_suministro);
+      await p.locator("#login-dni").fill(c.accounts.client.dni);
       await p.locator("#password").fill(c.accounts.client.password);
       await p.locator("#btn-login").click();
       await p.waitForFunction(() =>
@@ -135,9 +137,11 @@ test(
         .evaluate((e) => e.click());
       await p.locator("#inc-list .inc-item").first().waitFor();
       await a.goto(url + "/admin/");
-      await a.locator("#admin-supply").fill(c.accounts.admin.numero_suministro);
+      await a.locator("#admin-code").fill(c.accounts.admin.codigo_admin);
       await a.locator("#admin-password").fill(c.accounts.admin.password);
       await a.locator("#admin-login-submit").click();
+      await a.locator("#two-factor-login-code").fill(c.accounts.admin.codes.shift());
+      await a.locator("#two-factor-login button[type=submit]").click();
       await a.locator("#admin-nav [data-sec=admin-incidencias]").click();
       await a.locator("#admin-inc-list tr").nth(1).waitFor();
       await until(
