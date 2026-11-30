@@ -1,5 +1,13 @@
 # Integración y publicación de Hidro-Mejora 1.3.0
 
+## Revisión Android 12 de 1.3.0
+
+La revisión parte de `v1.3.0` (`cc0a681`) en `fix/revision-130`. Tras autorizar un PR y aprobar CI, verifica un respaldo de Neon, aplica 018 con el perfil migrador y actualiza primero la API. Verifica el registro con el proveedor Gmail vigente y la política por suministro antes de actualizar el panel y distribuir Android. Consulta [Titularidad](TITULARIDAD.md).
+
+Si se autoriza la distribución, usa una referencia distinta como `v1.3.0-r12` con APK oficial, ZIP y SHA-256 propios. Conserva la etiqueta y los archivos de `v1.3.0`. La APK Lab se entrega por un canal local. Verifica en un dispositivo autorizado la actualización firmada y la recepción FCM con datos de ensayo.
+
+## Publicación original de 1.3.0
+
 Repositorio `NicolasAG-pe/Sedapal`. Rama candidata `feature/titularidad`. Ejecuta las etapas siguientes únicamente con autorización para cada acción remota. Conserva el ZIP, las dos APK, el inventario y los informes en la carpeta de entrega local.
 
 ## 1. Revisar y abrir el PR

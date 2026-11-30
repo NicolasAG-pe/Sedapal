@@ -332,15 +332,17 @@
         <h2 class="page-title" id="admin-padron-heading" tabindex="-1">Padrón de suministros</h2>
         <div class="support-card">
           <form id="padron-search">
-            <div class="field"><label for="padron-filter">Buscar por suministro</label>
-              <input id="padron-filter" inputmode="numeric" maxlength="9" pattern="[0-9]{9}"></div>
+            <div class="field"><label for="padron-filter-type">Buscar por</label>
+              <select id="padron-filter-type"><option value="suministro">Suministro</option><option value="dni">DNI</option><option value="correo">Correo</option></select></div>
+            <div class="field"><label for="padron-filter">Dato exacto</label>
+              <input id="padron-filter" inputmode="numeric" maxlength="9" pattern="[0-9]{9}" autocomplete="off"></div>
             <button class="btn btn-ghost" type="submit">Buscar</button>
             <button class="btn btn-primary" type="button" id="padron-new">Agregar suministro</button>
           </form>
           <p id="padron-status" role="status"></p>
           <div class="table-wrap" role="region" aria-label="Resultados del padrón">
             <table class="admin-table">
-              <thead><tr><th>Suministro</th><th>Titular</th><th>Distrito y zona</th><th>DNI</th><th>Estado</th><th>Acciones</th></tr></thead>
+              <thead><tr><th>Suministro</th><th>Titular</th><th>Distrito y zona</th><th>DNI</th><th>Cuenta de cliente</th><th>Acciones</th></tr></thead>
               <tbody id="padron-rows"></tbody>
             </table>
           </div>
@@ -355,9 +357,10 @@
           <div class="field"><label for="padron-zone">Zona</label><input id="padron-zone" maxlength="150" required></div>
           <div class="field"><label for="padron-dni">DNI del titular</label>
             <input id="padron-dni" type="password" inputmode="numeric" autocomplete="off" maxlength="8" pattern="[0-9]{8}"></div>
-          <div class="field"><label for="padron-contact">Nuevo correo autorizado</label>
+          <div class="field"><label for="padron-contact">Correo autorizado (opcional)</label>
             <input id="padron-contact" type="email" autocomplete="off" maxlength="120"></div>
           <label><input id="padron-contact-clear" type="checkbox"> Retirar el contacto autorizado</label>
+          <label><input id="padron-self-email" type="checkbox"> Permitir elegir correo si no hay contacto autorizado</label>
           <label><input id="padron-enabled" type="checkbox" checked> Habilitar registro</label>
           <p id="padron-edit-help">Para guardar, activa la verificación en dos pasos en Mi cuenta.</p>
           <p id="padron-form-status" role="status"></p>

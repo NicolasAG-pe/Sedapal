@@ -78,6 +78,13 @@ test('SQL renderizado inicializa base nueva compatible con migraciones 003–006
     for (const table of ['registros_correo_pendientes','registros_correo_envios','correo_outbox']) {
       assert.equal((await pool.query('SELECT to_regclass($1)::text AS name',[table])).rows[0].name,table);
     }
+    const config = items.find(x => x.kind === 'ConfigMap').data;
+    await pool.query(config['16-titularidad.sql']);
+    await pool.query(config['17-acceso-admin.sql']);
+    await pool.query(config['18-correo-autogestionado.sql']);
+    const { rows: [policy] } = await pool.query(`SELECT column_default FROM information_schema.columns
+      WHERE table_name='padron_suministros' AND column_name='correo_autogestionado'`);
+    assert.equal(policy.column_default, 'false');
     const result=await pool.query("SELECT conname FROM pg_constraint WHERE conname IN ('uq_recibos_suministro_periodo','uq_pagos_recibo')");
     assert.equal(result.rowCount,2);
     assert.equal((await pool.query('SELECT COUNT(*)::int AS n FROM usuarios')).rows[0].n,0);
@@ -93,10 +100,14 @@ test('cierre operativo de altas rechaza registro aun con secretos válidos, sin 
     assert.equal((await ctx.db.query('SELECT COUNT(*)::int AS n FROM correo_outbox')).rows[0].n,0);
     assert.equal(ctx.mensajes.length,0);
     // Una solicitud ya enviada todavía puede consultarse/confirmarse al pausar altas.
-    const service=require('../../Backend/email-registration').crearRegistroCorreo({pool:ctx.db,
+    const { createSupplyOwnership } = require('../../Backend/supply-ownership');
+    const { authorizeSupply } = require('../../Backend/test/supply-ownership-fixture.cjs');
+    const service=require('../../Backend/email-registration').crearRegistroCorreo({pool:ctx.db, ownership:createSupplyOwnership(),
       key:Buffer.from(process.env.EMAIL_OUTBOX_KEY,'base64'),from:process.env.RESEND_FROM,
       secreto:process.env.EMAIL_OTP_SECRET,generarClaveHash:()=> 'synthetic-hash'});
-    const account=ctx.registro(819),pending=await service.registrar(account);
+    const account=ctx.registro(819);
+    await authorizeSupply(ctx.db, account.numero_suministro);
+    const pending=await service.registrar(account);
     await ctx.drain();
     await ctx.request('verification-status',{registro_id:pending.registro_id},200);
     await ctx.request('resend-verification',{registro_id:pending.registro_id},503);

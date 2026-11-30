@@ -99,4 +99,12 @@ function validarCorteAdmin(body){
     return { alcance, motivo, distrito, zona, inicio, fin };
 }
 
-module.exports = { validarReciboAdmin, validarCorteAdmin };
+// Las lecturas comparten el vencimiento civil de Lima. Los estados finales
+// permanecen intactos y la fecha de vencimiento sigue siendo un día hábil de pago.
+const estadoReciboSQL = `CASE
+    WHEN r.estado IN ('Pagado','Anulado') THEN r.estado
+    WHEN EXISTS (SELECT 1 FROM pagos p WHERE p.id_recibo=r.id_recibo) THEN 'Pagado'
+    WHEN r.fecha_vencimiento < (CURRENT_TIMESTAMP AT TIME ZONE 'America/Lima')::date THEN 'Vencido'
+    ELSE r.estado END`;
+
+module.exports = { validarReciboAdmin, validarCorteAdmin, estadoReciboSQL };

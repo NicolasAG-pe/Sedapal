@@ -26,7 +26,10 @@ module.exports=async function({ctx,getPage,restart,until,ok,screenshot,android,d
  // La petición sí llega al servidor: solo se descarta su respuesta, en la WebView.
  await page().evaluate(()=>{const original=window.fetch;window.fetch=async function(input,options){const response=await original(input,options);if(String(input).endsWith('/api/auth/otp/register')){window.fetch=original;await response.arrayBuffer();throw new TypeError('Respuesta descartada por fixture');}return response;};});
  await page().locator('#show-register').click();
- for(const [selector,value]of [['#reg-correo',account.correo],['#reg-suministro',account.numero_suministro],['#reg-dni',account.dni],['#reg-pass',account.password],['#reg-pass2',account.password]])await page().locator(selector).fill(value);
+ await page().locator('#reg-suministro').fill(account.numero_suministro);
+ await page().locator('#reg-dni').fill(account.dni);
+ await page().locator('#btn-register').click();
+ for(const [selector,value]of [['#reg-correo',account.correo],['#reg-pass',account.password],['#reg-pass2',account.password]])await page().locator(selector).fill(value);
  await page().locator('#btn-register').click();
  await until(async()=>!!(await saved()).pending,'UUID durable antes de terminar proceso');
  const original=(await saved()).pending;assert.deepEqual(Object.keys(original).sort(),['id','suministro']);
@@ -63,7 +66,10 @@ module.exports=async function({ctx,getPage,restart,until,ok,screenshot,android,d
  async function directRegistration(n){
   const a=ctx.registro(n);
   await authorizeSupply(ctx.db, a.numero_suministro);
-  for(const [selector,value]of [['#reg-correo',a.correo],['#reg-suministro',a.numero_suministro],['#reg-dni',a.dni],['#reg-pass',a.password],['#reg-pass2',a.password]])await page().locator(selector).fill(value);
+  await page().locator('#reg-suministro').fill(a.numero_suministro);
+  await page().locator('#reg-dni').fill(a.dni);
+  await page().locator('#btn-register').click();
+  for(const [selector,value]of [['#reg-correo',a.correo],['#reg-pass',a.password],['#reg-pass2',a.password]])await page().locator(selector).fill(value);
   await page().locator('#btn-register').click();
   await until(async()=>!!(await saved()).pending,'solicitud nueva persistida');
   await drainTo('aceptado');await check();await status('aceptó');

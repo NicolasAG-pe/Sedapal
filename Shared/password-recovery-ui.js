@@ -80,8 +80,8 @@
       controller = new AbortController();
       const deadline = setTimeout(() => controller.abort(), 20000);
       try {
-        const r = await fetch(
-          global.HMShared.apiUrl("/api/auth/password-recovery/" + path),
+        const r = await global.HMShared.request(
+          "/api/auth/password-recovery/" + path,
           {
             method: body ? "POST" : "GET",
             signal: controller.signal,

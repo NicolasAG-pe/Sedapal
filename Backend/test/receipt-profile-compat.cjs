@@ -163,6 +163,26 @@ test('DB-T07: API real sin piloto conserva 200/409/400/401/403/404 y errores san
         const access = await adminAccess(ctx.db, operator.id_usuario);
         const admin = (await loginAdmin(ctx.request, access, 'FixtureReceipt42')).token;
         const user = (await ctx.request('login', { numero_suministro: '900001111', password: 'FixtureReceipt42' }, 200)).data.token;
+        const { rows: cutoff } = await ctx.db.query(`WITH lima AS (
+            SELECT (CURRENT_TIMESTAMP AT TIME ZONE 'America/Lima')::date AS hoy
+        ) INSERT INTO recibos(id_suministro,periodo,fecha_emision,fecha_vencimiento,monto,consumo_m3,estado)
+          SELECT 1, periodo,hoy-5,hoy+dias,10,1,estado FROM lima
+          CROSS JOIN (VALUES ('atrasado',-1,'Emitido'),('hoy',0,'Pendiente'),
+            ('futuro',1,'Emitido'),('pagado',-1,'Pendiente'),('anulado',-1,'Anulado')) r(periodo,dias,estado)
+          RETURNING id_recibo,periodo`);
+        await ctx.db.query("INSERT INTO pagos(id_recibo,monto,metodo) VALUES($1,10,'fixture')",
+            [cutoff.find(row => row.periodo === 'pagado').id_recibo]);
+        for (const [endpoint, token] of [['me/recibos', user], ['recibos/900001111', user], ['admin/recibos', admin]]) {
+            const r = await fetch(ctx.base + '/api/' + endpoint, { headers: { Authorization: 'Bearer ' + token } });
+            assert.equal(r.status, 200);
+            const { recibos } = await r.json();
+            assert.deepEqual(Object.fromEntries(recibos.map(row => [row.periodo, row.estado])), {
+                atrasado: 'Vencido', hoy: 'Pendiente', futuro: 'Emitido', pagado: 'Pagado', anulado: 'Anulado'
+            });
+        }
+        const dashboard = await fetch(ctx.base + '/api/admin/resumen', { headers: { Authorization: 'Bearer ' + admin } });
+        assert.equal(dashboard.status, 200);
+        assert.deepEqual((await dashboard.json()).recibos, { total: 5, emitidos: 2, pagados: 1, vencidos: 1, anulados: 1 });
         let ip = 1;
         const request = async (id, action, token = admin, data = body('http-' + id)) => {
             const r = await fetch(ctx.base + '/api/admin/recibos/' + id + (action === 'anular' ? '/anular' : ''), { method: 'PATCH',

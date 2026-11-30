@@ -12,7 +12,7 @@ const { obtenerConfigCorreo } = require('./email-provider');
 const { obtenerClaveOutbox } = require('./outbox-crypto');
 const { createSupplyOwnership, protectAuthJson } = require('./supply-ownership');
 const { registerSupplyLogin } = require('./supply-login');
-const { registerSupplyAdmin } = require('./supply-admin');
+const { registerSupplyAdmin, registerCustomerState } = require('./supply-admin');
 const { crearRegistroCorreo, registrarRutasCorreo } = require('./email-registration');
 const { crearDosFactores, permiteSesion } = require('./two-factor');
 const { AUTH_CONTRACT } = require('./auth-contract');
@@ -667,42 +667,8 @@ async function crearNotificacion(datos){
 // ==========================================
 
 
-app.patch("/api/admin/usuarios/:id/estado", requiereAdmin, async (req, res) => {
-    try {
-        const idUsuario = Number(req.params.id);
-        const activo = (req.body || {}).activo;
-        if (!Number.isInteger(idUsuario) || idUsuario <= 0) {
-            return res.status(404).json({ estado: "error", mensaje: "Usuario no encontrado." });
-        }
-        if (typeof activo !== 'boolean') {
-            return res.status(400).json({ estado: "error", mensaje: "El campo activo debe ser true o false." });
-        }
-        if (req.user && Number(req.user.id_usuario) === idUsuario) {
-            return res.status(409).json({ estado: "error", mensaje: "No puedes desactivar tu propia cuenta administrativa." });
-        }
-        const resultado = await pool.query(
-            `UPDATE usuarios SET activo = $1 WHERE id_usuario = $2
-             RETURNING id_usuario, correo, rol, fecha_registro, activo;`,
-            [activo, idUsuario]
-        );
-        if (resultado.rowCount === 0) {
-            return res.status(404).json({ estado: "error", mensaje: "Usuario no encontrado." });
-        }
-        // Tiempo real: cuenta desactivada => el frontend cierra sesión y el
-        // servidor desconecta sus sockets (complementa el 403 HTTP).
-        if (activo === false) {
-            try {
-                const sum = await pool.query(`SELECT id_suministro FROM suministros WHERE id_usuario = $1 LIMIT 1;`, [idUsuario]);
-                if (sum.rowCount) await desconectarSocketsDeSuministro(sum.rows[0].id_suministro);
-                await desconectarSocketsDeUsuario(idUsuario);
-            } catch (e) {}
-        }
-        return res.json({ estado: "ok", usuario: resultado.rows[0] });
-    } catch (error) {
-        console.error(error);
-        return res.status(500).json({ estado: "error", mensaje: "Error interno del servidor." });
-    }
-});
+registerCustomerState(app, { pool, authorize: requiereAdmin, limit: limitadorGenerico(30, 15), closeSupplySockets: desconectarSocketsDeSuministro,
+    closeSockets: id => desconectarSocketsDeUsuario(id, 'desactivada') });
 
 registerSupplyLocation(app, { pool, requiereAdmin,
     notificarCambio: idSuministro => emitirASuministro(idSuministro, 'perfil:actualizado', { id: idSuministro }) });

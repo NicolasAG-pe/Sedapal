@@ -1,6 +1,6 @@
 'use strict';
 const crypto = require('node:crypto');
-const { isDni } = require('./supply-ownership');
+const { isDni, isSupply } = require('./supply-ownership');
 const { AUTH_CONTRACT } = require('./auth-contract');
 const { encolarCorreo, cancelarEventos } = require('./email-outbox');
 const { crearCodigo, coincideCodigo, OTP_MAX_ATTEMPTS,
@@ -120,6 +120,13 @@ function crearRegistroCorreo({ pool, key, from, secreto, generarClaveHash, verif
         return r;
     }
     return {
+        async comprobarTitularidad(body = {}) {
+            disponible(true);
+            if (!ownership?.enabled) throw new ErrorRegistro(503, 'El registro no está disponible temporalmente.');
+            if (!isSupply(body.numero_suministro) || !isDni(body.dni) ||
+                !await ownership.checkPair(pool, body.numero_suministro, body.dni)) throw ocupado();
+            return { estado: 'ok' };
+        },
         async registrar(body = {}) {
             disponible(true);
             const correo = typeof body.correo === 'string' ? body.correo.trim().toLowerCase() : '';
@@ -239,6 +246,7 @@ function registrarRutasCorreo(app, servicio, { registro, verificacion, reenvio, 
         estado:'ok',contratos_registro:[CONTRATO_CORREO],verificacion_correo_obligatoria:true,titularidad_obligatoria:true,auth_contract:AUTH_CONTRACT
     }));
     for (const [ruta, accion, limite, status] of [
+        ['registration-eligibility', 'comprobarTitularidad', registro, 200],
         ['register', 'registrar', registro, 202], ['verify-email', 'verificar', verificacion, 201],
         ['resend-verification', 'reenviar', reenvio, 202],
         ['otp/register', 'registrar', registro, 202], ['otp/resend-verification', 'reenviar', reenvio, 202],

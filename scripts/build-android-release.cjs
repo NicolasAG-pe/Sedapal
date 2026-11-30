@@ -53,7 +53,7 @@ function buildRelease(env = process.env) {
   return result;
 }
 if (require.main === module) {
-  try { buildRelease(); }
+  try { require('./build-android-fcm-release.cjs').buildFcmRelease(process.env.HM_FIREBASE_ANDROID_CONFIG); }
   catch (error) { console.error(error.message); process.exitCode = 1; }
 }
 module.exports = { buildRelease };

@@ -265,7 +265,7 @@ test(
           await p.locator('[data-sec="admin-padron"]').click();
           const row = p.locator("#padron-rows tr").filter({ hasText: a.numero_suministro });
           await row.waitFor();
-          assert.match(await row.textContent(), /••••••••.*Registrado/);
+          assert.match(await row.textContent(), /••••••••.*Registrada/);
           await row.getByRole("button", { name: "Historial" }).click();
           await p.getByText("Cuenta vinculada", { exact: false }).waitFor();
           ok("Admin abrió el padrón con 2FA, DNI enmascarado e historial de vinculación");
@@ -299,6 +299,7 @@ test(
       const address = "asistente-feria@example.invalid";
       await signUp.locator("#reg-suministro").fill(supply);
       await signUp.locator("#reg-dni").fill(dniFor(supply));
+      await signUp.locator("#btn-register").click();
       await signUp.locator("#reg-correo").fill(address);
       await signUp.locator("#reg-pass").fill("FixtureFerias87");
       await signUp.locator("#reg-pass2").fill("FixtureFerias87");

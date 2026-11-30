@@ -1,7 +1,7 @@
 'use strict';
 const { crearServicioRecibos, responderErrorRecibo } = require('../../receipt-transactions');
 const { crearOperacionesPago, responderErrorPago } = require('../../payment-operations');
-const { validarReciboAdmin } = require('../../admin-date-validation');
+const { validarReciboAdmin, estadoReciboSQL } = require('../../admin-date-validation');
 
 function registerRoutes(app, { pool, requiereAuth, requiereAdmin, limiteOperacionesSensibles, puedeVerSuministro, emitirASuministro, emitirAAdmins, crearNotificacion, sharedStorage = false }) {
     const servicioRecibos = crearServicioRecibos({ pool, validarRecibo: validarReciboAdmin, sharedStorage });
@@ -24,7 +24,7 @@ function registerRoutes(app, { pool, requiereAuth, requiereAdmin, limiteOperacio
                     r.fecha_vencimiento,
                     r.monto,
                     r.consumo_m3,
-                    r.estado
+                    ${estadoReciboSQL} AS estado
                 FROM recibos r
                 INNER JOIN suministros s
                     ON s.id_suministro = r.id_suministro
@@ -168,7 +168,7 @@ function registerRoutes(app, { pool, requiereAuth, requiereAdmin, limiteOperacio
                    r.fecha_vencimiento,
                    r.monto,
                    r.consumo_m3,
-                   r.estado,
+                   ${estadoReciboSQL} AS estado,
                    EXISTS(SELECT 1 FROM pagos p WHERE p.id_recibo = r.id_recibo) AS tiene_pago
                  FROM recibos r
                  JOIN suministros s ON s.id_suministro = r.id_suministro
@@ -276,7 +276,7 @@ function registerRoutes(app, { pool, requiereAuth, requiereAdmin, limiteOperacio
         try {
             const resultado = await pool.query(
                 `SELECT r.id_recibo, r.periodo, r.fecha_emision, r.fecha_vencimiento,
-                        r.monto, r.consumo_m3, r.estado
+                        r.monto, r.consumo_m3, ${estadoReciboSQL} AS estado
                  FROM recibos r
                  WHERE r.id_suministro = $1
                  ORDER BY r.fecha_emision DESC;`,

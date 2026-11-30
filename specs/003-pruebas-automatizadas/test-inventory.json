@@ -98,6 +98,7 @@
         "Backend/test/two-factor-admin.cjs",
         "Backend/test/yape-pilot.cjs",
         "scripts/test/admin-e2e.cjs",
+        "scripts/test/android-transition.cjs",
         "scripts/test/password-recovery-flow.cjs",
         "scripts/test/payment-flow.cjs"
       ],
@@ -181,7 +182,7 @@
     },
     {
       "path": "Backend/test/auth-service-postgres.cjs",
-      "sha256": "16f6b7732f62367877464abac5bbe6aff51344b1fa72e6ca0954b3b1ba1d24ea",
+      "sha256": "773c4af3ee30224229777301db19579c4702d2657ee6e6486835fdeea40e2673",
       "type": "integracion",
       "group": "integration",
       "nodeTest": true,
@@ -219,7 +220,7 @@
     },
     {
       "path": "Backend/test/auth-service.test.cjs",
-      "sha256": "6d799b01627755ebda0bbe3d6ded3702c83944711c817a7076c24e5e7df6607c",
+      "sha256": "e5d09c16c5e87297e1458f80b5d96972ef309494dcafbfaf53ccb1b35a45a8a1",
       "type": "unitaria",
       "group": "unit",
       "nodeTest": true,
@@ -345,7 +346,7 @@
     },
     {
       "path": "Backend/test/email-api.cjs",
-      "sha256": "45f97ed121ab0f1382ba88523cf6f2635f64470eeede042228725103ac45a9d4",
+      "sha256": "e7fd23c977bd78589fd1e0362c21781c3fc4ceed743f33ede4f3f49dc892f294",
       "type": "integracion",
       "group": null,
       "nodeTest": false,
@@ -1585,7 +1586,7 @@
     },
     {
       "path": "Backend/test/receipt-profile-compat.cjs",
-      "sha256": "b136aabbd7f66f804a694502b40b47e5c79641e08127f64d51e6afbf3c72b585",
+      "sha256": "6983348a9f3763a4ab5c7b3a647c1f0d915b8229939a41b4f30236023025b0e3",
       "type": "integracion",
       "group": "integration",
       "nodeTest": true,
@@ -1708,7 +1709,7 @@
     },
     {
       "path": "Backend/test/services-routing.test.cjs",
-      "sha256": "996573a917b4eee5963e38deca7c4ad0b6638a42d9617ef864def9a897c7b74e",
+      "sha256": "07fbc7d4e855f3a53f95e81a1bfe85bdbe410f7d4702d8317073fcc605d55678",
       "type": "contrato",
       "group": "contract",
       "nodeTest": true,
@@ -1734,7 +1735,7 @@
     },
     {
       "path": "Backend/test/services-smoke.cjs",
-      "sha256": "7449caa8cf9bcac98f08fda62d499869079da78a314983832d9bb6ae2400ac84",
+      "sha256": "26ec95d69dfccef86048048be8ec274be72dc27f2f2bb21552c2511c44ede59f",
       "type": "integracion",
       "group": null,
       "nodeTest": false,
@@ -1846,13 +1847,14 @@
         "scripts/test/android-otp-native.cjs",
         "scripts/test/android-transition.cjs",
         "scripts/test/client-checks.cjs",
+        "scripts/test/k8s-integration.test.cjs",
         "scripts/test/password-recovery-flow.cjs"
       ],
       "risk": "NO ejecutada por runner: revisar herramientas, destinos y efectos del archivo/helper antes de uso"
     },
     {
       "path": "Backend/test/supply-ownership-postgres.cjs",
-      "sha256": "f85775d83593246b873f1ba0dc13437a821437f328f076a52ebb13497d1300a0",
+      "sha256": "edad35a0d3a0a301bb02023618ed8b847ab73defb1b6586afdcb37ab6b945af2",
       "type": "integracion",
       "group": "integration",
       "nodeTest": true,
@@ -2076,7 +2078,7 @@
     },
     {
       "path": "scripts/test/admin-e2e.cjs",
-      "sha256": "f97b393224a27976cffabd6e9a4167f242d0d9ddf8474ace756d1b514d81595e",
+      "sha256": "ef61909f15ed25bb594c455b47206abb537bd7dd115dee9bc8171e5068d61162",
       "type": "E2E/navegador",
       "group": null,
       "nodeTest": false,
@@ -2190,7 +2192,7 @@
     },
     {
       "path": "scripts/test/android-otp-native.cjs",
-      "sha256": "535ceb06dbb8bf1b3112d8eccae070fe1701d4eb03cca5e77a712b1adf3614d0",
+      "sha256": "d9ce9bfe1d7697102c986906d31c8acb0c3c1d8534a98afb9323149501a9428e",
       "type": "Android/dispositivo",
       "group": null,
       "nodeTest": false,
@@ -2399,7 +2401,7 @@
     },
     {
       "path": "scripts/test/android-transition.cjs",
-      "sha256": "9b4af02b5808fd49f2fcd871446df636f369eba1bdb0900dbedfaa6d0cffd6fb",
+      "sha256": "f238a9d4212ee4757e9a79f5f4f2cbd0a0018873ab4862f932f918c8a59a50f8",
       "type": "E2E/navegador",
       "group": null,
       "nodeTest": true,
@@ -2424,11 +2426,11 @@
         "../../Backend/email-outbox",
         "../../Backend/outbox-crypto",
         "../../Backend/totp-crypto",
-        "../../Backend/node_modules/otpauth"
+        "../../Backend/node_modules/otpauth",
+        "../../Backend/test/admin-access-fixture.cjs"
       ],
       "environmentNames": [
         "EMAIL_OUTBOX_KEY",
-        "HIDRO_2FA_SCREENSHOT",
         "HIDRO_CHROMIUM_EXECUTABLE",
         "HIDRO_PLAYWRIGHT_MODULE",
         "TOTP_ADMIN_ENROLLMENT_ENABLED",
@@ -2468,7 +2470,7 @@
     },
     {
       "path": "scripts/test/android-upgrade.test.cjs",
-      "sha256": "bdf4f2e67e2920d89b96dc0ee04a481ba2cf57f98723d2e643778462204c97ea",
+      "sha256": "a01943c67eb98add71c00267349d39f20a565f0e8ded25cb403c5c803014a91f",
       "type": "contrato",
       "group": "contract",
       "nodeTest": true,
@@ -2597,7 +2599,7 @@
     },
     {
       "path": "scripts/test/client-checks.cjs",
-      "sha256": "454a21682f7d4ffdc896dbf7054b6addaca17f02fb385e3a3a6d6e833ecaa247",
+      "sha256": "0d5e49a05eaad50c7af0da8b9c94c88099fe9b673ca632bd2fdf673a8eb43c28",
       "type": "helper",
       "group": null,
       "nodeTest": false,
@@ -2693,7 +2695,7 @@
     },
     {
       "path": "scripts/test/client-session.test.cjs",
-      "sha256": "a545f1d2526f2ce11db786952c9b0cb609c05a1a8d2e332cc4f6b5a4908143b1",
+      "sha256": "4da8a039206593cadfa0034f99687a837b8db70ee2cd2798107fc795ae5c5e0a",
       "type": "unitaria",
       "group": "unit",
       "nodeTest": true,
@@ -2989,7 +2991,7 @@
     },
     {
       "path": "scripts/test/k8s-integration.test.cjs",
-      "sha256": "f86435049fecc2da551a36474cc451cb84ad7ae6f2802d6f239a6c6ee247b7d6",
+      "sha256": "a12151cf9589b278c8678d4bbb692fd59debb0ee50e9cf90b9798fb131123a6f",
       "type": "integracion",
       "group": null,
       "nodeTest": true,
@@ -3006,6 +3008,8 @@
         "node:child_process",
         "../../Backend/test/email-schema.cjs",
         "../../Backend/test/email-api.cjs",
+        "../../Backend/supply-ownership",
+        "../../Backend/test/supply-ownership-fixture.cjs",
         "../../Backend/email-registration"
       ],
       "environmentNames": [
@@ -3024,7 +3028,7 @@
     },
     {
       "path": "scripts/test/password-recovery-flow.cjs",
-      "sha256": "af70125981f1c900cf82d9b85bfa517d105605c791304631caa772439b61158f",
+      "sha256": "4a80e1260b7fcb0f7f2e7d36ebf03d6cce13c9073025cef9bba3cd912989c7c9",
       "type": "E2E/navegador",
       "group": null,
       "nodeTest": true,
@@ -3724,6 +3728,7 @@
         "Backend/test/two-factor-admin.cjs",
         "Backend/test/yape-pilot.cjs",
         "scripts/test/admin-e2e.cjs",
+        "scripts/test/android-transition.cjs",
         "scripts/test/password-recovery-flow.cjs",
         "scripts/test/payment-flow.cjs"
       ],
@@ -3921,6 +3926,7 @@
         "scripts/test/android-otp-native.cjs",
         "scripts/test/android-transition.cjs",
         "scripts/test/client-checks.cjs",
+        "scripts/test/k8s-integration.test.cjs",
         "scripts/test/password-recovery-flow.cjs"
       ],
       "managedGroup": null

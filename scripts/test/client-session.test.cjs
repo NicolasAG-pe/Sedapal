@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),crypto=require('node:crypto');
-function fixture(fetch){
- const store=new Map(),win={crypto:crypto.webcrypto,HM_API_BASE:'https://api.example.invalid'};
+function fixture(fetch, onLine = true){
+ const store=new Map(),win={navigator:{onLine},crypto:crypto.webcrypto,HM_API_BASE:'https://api.example.invalid'};
  const c=vm.createContext({window:win,fetch,AbortController,DOMException,setTimeout,clearTimeout,Uint8Array,
   sessionStorage:{setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}});
  for(const file of ['Shared/api.js','Frontend/assets/js/client-session.js'])vm.runInContext(fs.readFileSync(file,'utf8'),c);
@@ -33,4 +33,13 @@ test('API anterior se detecta antes de enviar el registro; sin restaurar JWT loc
  const f=fixture(async()=>new Response('<html>404</html>',{status:404}));
  await assert.rejects(f.session.comprobarRegistro(),/no está disponible/);
  assert.equal(f.session.token(),'');assert.equal(f.store.size,0);
+});
+
+test('Red interrumpida: mensaje en español y sesión intacta en rutas públicas y privadas', async () => {
+ const f = fixture(async () => { throw new TypeError('Failed to fetch'); }, false);
+ f.session.set('fixture-token','usuario');
+ await assert.rejects(f.session.authFetch('/api/auth/registration-eligibility'), { name: 'TypeError', message: /Sin conexión a Internet/ });
+ await assert.rejects(f.session.fetch('/api/me/recibos'), { name: 'TypeError', message: /Sin conexión a Internet/ });
+ assert.equal(f.session.isUser(), true);
+ assert.equal(f.denied(), 0);
 });

@@ -34,7 +34,8 @@
       el('number').readOnly = Boolean(entry);
       for (const [key, field] of Object.entries(fieldMap)) el(field).value = entry?.[key] || '';
       el('dni').required = !entry;
-      for (const field of ['dni', 'contact', 'contact-clear', 'enabled']) el(field).disabled = Boolean(entry?.registrado);
+      for (const field of ['dni', 'contact', 'contact-clear', 'self-email', 'enabled']) el(field).disabled = Boolean(entry?.registrado);
+      el('self-email').checked = entry?.correo_autogestionado ?? true;
       el('enabled').checked = entry?.habilitado ?? true;
       form.hidden = false;
       el(entry ? 'name' : 'number').focus();
@@ -70,8 +71,9 @@
 
     function row(entry) {
       const tr = node('tr');
-      const status = entry.registrado ? 'Registrado' : entry.habilitado ? 'Disponible' : 'Bloqueado';
-      for (const value of [entry.numero_suministro, entry.titular, entry.distrito + ' · ' + entry.zona, entry.dni_mascarado, status]) {
+      const status = entry.registrado ? (entry.cuenta_activa ? 'Registrada · Activa' : 'Registrada · Suspendida') :
+        (entry.habilitado ? 'Sin cuenta · Habilitado' : 'Sin cuenta · Bloqueado');
+      for (const value of [entry.numero_suministro, entry.titular, entry.distrito + ' · ' + entry.zona, entry.dni_mascarado, [status, entry.correo_cuenta].filter(Boolean).join(' · ')]) {
         tr.append(node('td', null, value));
       }
       const actions = node('td');
@@ -89,25 +91,43 @@
 
     async function load(append = false) {
       const version = ++searchVersion;
-      const query = new URLSearchParams();
-      if (el('filter').value) query.set('suministro', el('filter').value);
-      if (append && cursor) query.set('desde', cursor);
+      const filter = el('filter').value.trim();
+      const type = el('filter-type').value;
+      const query = {};
+      if (filter) query[type] = filter;
+      if (append && cursor) query.desde = cursor;
       if (!append) el('rows').replaceChildren();
       el('status').textContent = 'Cargando padrón…';
       el('more').hidden = true;
       try {
-        const { items, siguiente } = await request(path + '?' + query);
+        const { items, siguiente } = filter && type !== 'suministro'
+          ? await request(path + '/buscar', 'POST', query)
+          : await request(path + '?' + new URLSearchParams(query));
         if (version !== searchVersion) return;
         cursor = siguiente;
         el('rows').append(...items.map(row));
         el('more').hidden = !cursor;
-        el('status').textContent = items.length ? '' : 'No hay suministros para esta búsqueda.';
+        el('status').textContent = el('rows').children.length ? '' :
+          (cursor ? 'Sin coincidencias en este tramo. Usa «Ver más» para continuar.' : 'No hay suministros para esta búsqueda.');
       } catch (error) {
         if (version === searchVersion && !isAborted(error)) el('status').textContent = error.message;
       }
     }
 
     el('search').addEventListener('submit', event => { event.preventDefault(); load().catch(error => notify(error.message)); });
+    el('filter').addEventListener('input', () => { cursor = null; el('more').hidden = true; });
+    el('filter-type').addEventListener('change', () => {
+      cursor = null;
+      el('more').hidden = true;
+      const type = el('filter-type').value;
+      const filter = el('filter');
+      const size = type === 'dni' ? 8 : 9;
+      filter.value = '';
+      filter.type = type === 'correo' ? 'email' : 'text';
+      filter.inputMode = type === 'correo' ? 'email' : 'numeric';
+      filter.maxLength = type === 'correo' ? 120 : size;
+      filter.pattern = type === 'correo' ? '.*' : '[0-9]{' + size + '}';
+    });
     el('new').addEventListener('click', () => edit(null));
     el('cancel').addEventListener('click', clear);
     el('more').addEventListener('click', () => load(true).catch(error => notify(error.message)));
@@ -120,6 +140,7 @@
         if (!current) values.numero_suministro = el('number').value;
         if (!current?.registrado) {
           values.habilitado = el('enabled').checked;
+          values.correo_autogestionado = el('self-email').checked;
           if (el('dni').value) values.dni = el('dni').value;
           if (el('contact-clear').checked) values.contacto_autorizado = null;
           else if (el('contact').value) values.contacto_autorizado = el('contact').value;

@@ -165,7 +165,6 @@ async function main() {
     const password = 'FixtureServices123';
     const supply = String(randomInt(900000000, 999999999)), correo = 'services' + supply + '@example.invalid';
     const dni = String(randomInt(10000000, 100000000));
-    fixture('auth', 'padron', { supply, dni });
     const adminSupply = String(randomInt(800000000, 899999999));
     const access = fixture('auth', 'admin', { supply: adminSupply, password });
     const login = (number, pwd, panel = false) => request('/api/auth/login', 200, { method: 'POST',
@@ -174,6 +173,12 @@ async function main() {
         panel: true, data: { codigo_admin: access.code, password } });
     const admin = await request('/api/auth/2fa/login', 200, { method: 'POST',
         panel: true, data: { desafio: challenge.desafio, codigo: access.totp } });
+    await request('/api/admin/padron', 201, { method: 'POST', panel: true, token: admin.token,
+        data: { numero_suministro: supply, dni, titular: 'Titular sintético', distrito: 'Ate', zona: 'Prueba' } });
+    await request('/api/auth/registration-eligibility', 409, { method: 'POST',
+        data: { numero_suministro: supply, dni: '00000000' } });
+    await request('/api/auth/registration-eligibility', 200, { method: 'POST',
+        data: { numero_suministro: supply, dni } });
     const registration = { correo, numero_suministro: supply, dni, password, password_confirmacion: password };
     await request('/api/auth/otp/register', 409, { method: 'POST',
         data: { ...registration, solicitud_id: randomUUID(), dni: '00000000' } });

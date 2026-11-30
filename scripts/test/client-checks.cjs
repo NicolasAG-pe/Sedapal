@@ -179,7 +179,11 @@ module.exports = async function ({ chrome:c, origin, output, pool, request, admi
   await require('./visual-checks.cjs').matrix(c,output,'client-register','client');
   const newSupply = '900000003';
   await authorizeSupply(pool, newSupply);
-  for(const [id,value] of Object.entries({'reg-correo':'registro@fixture.invalid','reg-suministro':newSupply,'reg-dni':dniFor(newSupply),'reg-pass':password,'reg-pass2':password}))await c.fill('#'+id,value);
+  await c.fill('#reg-suministro',newSupply);
+  await c.fill('#reg-dni',dniFor(newSupply));
+  await c.submit('#register-form');
+  await wait(()=>c.evaluate('!document.getElementById("reg-credentials").hidden'),'segundo paso del registro');
+  for(const [id,value] of Object.entries({'reg-correo':'registro@fixture.invalid','reg-pass':password,'reg-pass2':password}))await c.fill('#'+id,value);
   await c.submit('#register-form');
   await wait(()=>c.evaluate('!document.getElementById("verify-email-form").hidden'),'pantalla de verificación');
   assert.equal(Number((await pool.query("SELECT count(*) AS n FROM usuarios WHERE correo='registro@fixture.invalid'")).rows[0].n),0);

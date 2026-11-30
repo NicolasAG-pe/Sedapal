@@ -1,5 +1,13 @@
 # Historial de versiones
 
+## 1.3.0 · Revisión Android 12
+
+- La barra inferior del cliente muestra «Incidencias».
+- La release exige la configuración de Firebase del paquete oficial y conserva el certificado original. Lab conserva su aplicación y API locales.
+- Registro en dos pasos: comprobar suministro y DNI, luego elegir correo y confirmar el OTP. La migración 018 conserva la política existente por suministro.
+- El padrón admite búsqueda exacta por suministro, DNI o correo, con el DNI enmascarado. Las cuentas suspendidas conservan historial y sus sesiones previas quedan revocadas.
+- Las incidencias admiten cámara y galería en Android, ubicación desde la misma pulsación y mensajes de red legibles. Los recibos vencidos se calculan con la fecha de Lima y se respetan pagos y anulaciones.
+
 ## 1.3.0 · Acceso administrativo
 
 - Acceso al panel con código único y contraseña, seguido de 2FA obligatorio. La migración 017 permite aprovisionar el código sin cambiar la cuenta ni su contraseña.

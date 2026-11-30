@@ -144,6 +144,7 @@ async function browser(executable) {
     await pool.query(fs.readFileSync(path.join(root, 'Base-de-Datos/init.sql'), 'utf8'));
     await pool.query(fs.readFileSync(path.join(root, 'Base-de-Datos/migrations/016_padron_titularidad.sql'), 'utf8'));
     await pool.query(fs.readFileSync(path.join(root, 'Base-de-Datos/migrations/017_acceso_administrativo.sql'), 'utf8'));
+    await pool.query(fs.readFileSync(path.join(root, 'Base-de-Datos/migrations/018_correo_autogestionado.sql'), 'utf8'));
     ok('PostgreSQL aislado: esquema original en una base nueva y vacía');
 
     const probe = http.createServer(); await new Promise(resolve => probe.listen(0, '127.0.0.1', resolve));
@@ -216,13 +217,21 @@ async function browser(executable) {
     const userId = user.usuario.id_usuario;
     const supplyId = user.suministro.id_suministro;
     const routes = [...['server.js', 'services/billing/routes.cjs', 'services/operations/routes.cjs', 'services/auth/reporting.cjs', 'services/auth/account-routes.cjs'].map(file => fs.readFileSync(path.join(root, 'Backend', file), 'utf8')).join('\n').matchAll(/app\.(get|post|patch)\(["'](\/api\/admin\/[^"']+)["'], requiereAdmin/g)];
-    assert.equal(routes.length, 19);
-    for (const route of routes) {
-      const method = route[1].toUpperCase(), endpoint = route[2].replace(':id', '1');
+    const delegated = [
+      ['get', '/api/admin/padron'],
+      ['get', '/api/admin/padron/:suministro/auditoria'],
+      ['post', '/api/admin/padron'],
+      ['post', '/api/admin/padron/buscar'],
+      ['patch', '/api/admin/padron/:suministro'],
+      ['patch', '/api/admin/usuarios/:id/estado']
+    ];
+    const protectedRoutes = [...routes.map(([, method, endpoint]) => [method, endpoint]), ...delegated];
+    for (const [verb, path] of protectedRoutes) {
+      const method = verb.toUpperCase(), endpoint = path.replace(':id', '1').replace(':suministro', userSupply);
       await request(method, endpoint, user.token, method === 'GET' ? undefined : {}, 403);
       await request(method, endpoint, null, method === 'GET' ? undefined : {}, 401);
     }
-    ok('Las 19 rutas administrativas rechazan usuario normal (403) y ausencia de JWT (401)');
+    ok('Las ' + protectedRoutes.length + ' rutas administrativas rechazan usuario normal (403) y ausencia de JWT (401)');
     const receipt = await request('POST', '/api/admin/recibos', admin.token, { numero_suministro: userSupply, periodo: 'Pago fixture', fecha_emision: '2026-01-01', fecha_vencimiento: '2026-02-01', monto: 30, consumo_m3: 10 }, 201);
     await request('POST', '/api/me/operaciones-pago', user.token, { id_recibo: receipt.recibo.id_recibo, metodo: 'demostrativo', solicitud_id: crypto.randomUUID() }, 201);
     // Histórico sintético: la API demostrativa ya no crea registros financieros.
@@ -258,6 +267,27 @@ async function browser(executable) {
     await wait(() => chrome.evaluate('!document.getElementById("admin-panel").hidden && document.getElementById("adm-dash-usu").textContent==="2"'), 'resumen administrativo');
     await wait(() => chrome.evaluate('__sockets.filter(s=>s.connected).length===1'), 'Socket.IO');
     ok('Login admin y resumen: validación de rol y JWT contra PostgreSQL antes de mostrar datos');
+    const candidate = { supply: '900000019', dni: '99001899', name: 'Titular aislado R12' };
+    await chrome.click('#admin-nav [data-sec=admin-padron]');
+    await chrome.click('#padron-new');
+    for (const [field, value] of Object.entries({
+      number: candidate.supply, dni: candidate.dni, name: candidate.name, district: 'Ate', zone: 'Sector sintético'
+    })) await chrome.fill('#padron-' + field, value);
+    await chrome.submit('#padron-form');
+    await wait(() => chrome.evaluate(`document.getElementById('padron-rows').textContent.includes('${candidate.supply}')`), 'alta en el padrón');
+    const holder = await pool.query('SELECT contacto_autorizado, correo_autogestionado FROM padron_suministros WHERE numero_suministro=$1', [candidate.supply]);
+    assert.deepEqual(holder.rows, [{ contacto_autorizado: null, correo_autogestionado: true }]);
+    await chrome.evaluate(`(() => {
+      const type = document.getElementById('padron-filter-type');
+      type.value = 'dni'; type.dispatchEvent(new Event('change'));
+    })()`);
+    await chrome.fill('#padron-filter', candidate.dni);
+    await chrome.submit('#padron-search');
+    await wait(() => chrome.evaluate(`document.getElementById('padron-rows').textContent.includes('${candidate.supply}') &&
+      document.getElementById('padron-rows').children.length === 1`), 'búsqueda por DNI');
+    assert.equal(await chrome.evaluate(`document.getElementById('padron-rows').textContent.includes('${candidate.dni}')`), false);
+    ok('Padrón: alta sin correo desde Admin, persistencia, búsqueda por DNI y resultado enmascarado');
+
     if (process.env.HIDRO_E2E_ACCESO === '1') {
       await chrome.click('#admin-nav [data-sec=admin-cuenta]');
       await wait(() => chrome.evaluate('!document.getElementById("two-factor-open").disabled'), 'factor del administrador');

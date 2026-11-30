@@ -57,7 +57,7 @@ La integración PostgreSQL y las pruebas E2E requieren recursos aislados y activ
 
 ## Estado actual y limitaciones
 
-- La candidata local declara **1.3.0** en Android, npm y las interfaces. Android usa **versionCode 11**. Consulta el [historial](CHANGELOG.md) y las [reglas de release Android](docs/ANDROID-RELEASE.md).
+- La revisión local conserva **1.3.0** en Android, npm y las interfaces. Android usa **versionCode 12**. Consulta el [historial](CHANGELOG.md) y las [reglas de release Android](docs/ANDROID-RELEASE.md).
 - Los pagos son demostrativos y no realizan cargos bancarios.
 - OTP/outbox, 2FA, recuperación de clave y push requieren configuración y habilitación específicas; su presencia en el código no implica que estén activos en Docker o producción.
 - La documentación no certifica una nueva APK publicada ni el estado actual de los despliegues en Render, Vercel o Neon.

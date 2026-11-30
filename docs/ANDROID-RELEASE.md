@@ -115,8 +115,10 @@ Desde Sedapal:
 
 ```bash
 npm ci
-npm run android:release
+npm run android:fcm:release -- --config "$FIREBASE_ANDROID_CONFIG"
 ```
+
+La revisión mantiene `versionName 1.3.0` y usa `versionCode 12`. Apunta `FIREBASE_ANDROID_CONFIG` al archivo privado autorizado de `hidromejora-push-dev` para `pe.edu.hidromejora.app`. El script valida el proyecto y el paquete antes de compilar. La APK Lab usa el paquete `.lab`, HTTP de loopback por ADB y las notificaciones internas.
 
 El proceso selecciona Java 21 sin cambiar Java global, configura la API y
 Socket.IO en `https://hidro-mejora-api.onrender.com`, genera un runtime nuevo
@@ -137,7 +139,7 @@ Los logs locales ocultan los valores de firma. Si la APK de esa versión ya
 existe, el script se detiene; no la sobrescribe. Una compilación exitosa no
 sustituye las verificaciones del artefacto ni la prueba de la release en celular.
 
-Para una actualización, incrementar `versionCode` y ajustar `versionName` en
+Para una actualización, incrementar `versionCode` en
 `android/app/build.gradle`; conservar applicationId y exactamente la misma clave.
 La propuesta del avance 15 usa código 3, versión 1.1.0 por el nuevo flujo OTP.
 La compilación y prueba de actualización del avance 16 conservan esos valores.
